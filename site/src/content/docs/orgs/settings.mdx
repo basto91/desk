@@ -297,7 +297,10 @@ the next time desk uses it, with a note to log in again.
 What each organization's group gets: **Off**, **Notify** (the cards that need you), **Summary**
 (also Claude's replies) or **Full** (the whole session, its tools and diffs). Telegram chats aren't
 end-to-end encrypted, so what goes there is on Telegram's servers: each organization is off until
-you turn it on.
+you turn it on. Its **Alerts** switch (`alerts` under `[telegram.orgs.<Org>]`) posts the new alerts
+of its Nagios in its [Infra topic](/sessions/desk-control/#the-infra-topic), each with
+**Investigate**; off by default. The Infra topic's `/quick` requests are listed there too, as
+`quick = ["…"]`, by hand.
 
 **Set up / Repair** makes what's missing: a private forum group for each organization that isn't
 off, with the bot as an admin that manages topics, then the folder holding the bot's chat and

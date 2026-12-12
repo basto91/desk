@@ -113,15 +113,29 @@ func (u *ui) gnButton(label, style string, f func() string) tgbot.Button {
 	return tgbot.Button{Text: label, Data: data, Style: style}
 }
 
-// gnPress runs a pressed button's f once, and takes the message's buttons off.
+// gnKeepButton is a gnButton whose message keeps its buttons when it's
+// pressed (Explain beside Allow, a server to open, a quick request).
+func (u *ui) gnKeepButton(label, style string, f func() string) tgbot.Button {
+	b := u.gnButton(label, style, f)
+	if u.phone.keep == nil {
+		u.phone.keep = map[string]bool{}
+	}
+	u.phone.keep[b.Data] = true
+	return b
+}
+
+// gnPress runs a pressed button's f, and takes the message's buttons off
+// unless it's a gnKeepButton.
 func (u *ui) gnPress(cb *tgbot.Callback, m *tgbot.Message, f func() string) {
 	said := f()
-	bot, chat, msg := u.phone.bot, m.Chat.ID, m.ID
+	bot, chat, msg, keep := u.phone.bot, m.Chat.ID, m.ID, u.phone.keep[cb.Data]
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		bot.Answer(ctx, cb.ID, said)
-		bot.Buttons(ctx, chat, msg, nil)
+		if !keep {
+			bot.Buttons(ctx, chat, msg, nil)
+		}
 	}()
 }
 

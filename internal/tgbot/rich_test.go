@@ -167,6 +167,32 @@ func TestFiles(t *testing.T) {
 	}
 }
 
+// TestMedia: a media's HTML caption goes with parse_mode, as a reply,
+// silent; Caption edits it and its buttons (none: they go); a message
+// replies by reply_parameters; a copy button carries copy_text.
+func TestMedia(t *testing.T) {
+	f, b, ctx := fake(t)
+	id, err := b.Media(ctx, Out{Chat: -100, Thread: 4, HTML: "<pre>ls</pre>", Reply: 7, Silent: true,
+		Rows: [][]Button{{{Text: "Copy", Copy: &CopyText{Text: "ls"}}}}}, "photo", "s.png", []byte("PNG"))
+	p := f.Last("sendPhoto")
+	if err != nil || id == 0 || p["caption"] != "<pre>ls</pre>" || p["parse_mode"] != "HTML" || p["disable_notification"] != "true" ||
+		p["reply_parameters"] != `{"allow_sending_without_reply":true,"message_id":7}` || !strings.Contains(fmt.Sprint(p["reply_markup"]), `"copy_text":{"text":"ls"}`) {
+		t.Fatal(id, err, p)
+	}
+	if err := b.Caption(ctx, id, Out{Chat: -100, HTML: "<b>done</b>"}); err != nil {
+		t.Fatal(err)
+	}
+	if c := f.Last("editMessageCaption"); c["caption"] != "<b>done</b>" || c["parse_mode"] != "HTML" || js(c["reply_markup"]) != `{"inline_keyboard":[]}` {
+		t.Fatal(c)
+	}
+	if b.Caption(ctx, id, Out{Chat: -100, Text: "plain"}); f.Last("editMessageCaption")["parse_mode"] != nil {
+		t.Fatal(f.Last("editMessageCaption"))
+	}
+	if _, err := b.Post(ctx, Out{Chat: -100, Markdown: "ok", Reply: 9}); err != nil || js(f.Last("sendRichMessage")["reply_parameters"]) != `{"allow_sending_without_reply":true,"message_id":9}` {
+		t.Fatal(err, f.Last("sendRichMessage"))
+	}
+}
+
 // TestPace: one chat's calls are spaced by Gap, other chats aren't held
 // by it, drafts and calls without a chat aren't paced; a 429 is waited out
 // by its retry_after, and given up after retries; every call also waits

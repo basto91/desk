@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/term"
+	"github.com/lfdominguez/desk/internal/claude"
 	"github.com/lfdominguez/desk/internal/testtmp"
 	"github.com/lfdominguez/desk/internal/tgbot"
 )
@@ -42,6 +44,9 @@ func TestMain(m *testing.M) {
 	tgbot.All = 0
 	nameCard = func(context.Context, string, string, string, string, ...string) (string, error) { return "", nil } // never a real Haiku
 	titleIdle = 0                                                                                                  // a card rests at once
+	infraReview = func(context.Context, string, string, string, string, string, ...string) (claude.Review, error) {
+		return claude.Review{}, errors.New("no Haiku in tests")
+	}
 	// A -cover test binary run without GOCOVERDIR (qa mutate's runs) would
 	// end each prog with a warning on its terminal.
 	var cover string

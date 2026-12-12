@@ -41,6 +41,7 @@ func (u *ui) checkAlerts() {
 		u.later(func() {
 			u.alerts[org], u.alertErr[org] = as, msg
 			u.tkGen++
+			u.remoteKick() // new ones may post in the Infra topic
 		})
 	}
 }
