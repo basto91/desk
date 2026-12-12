@@ -47,18 +47,30 @@ type rmTopic struct {
 	AskMsg  int64    `json:"ask_msg,omitempty"`
 	AskText string   `json:"ask_text,omitempty"`
 	Tools   *rmTools `json:"tools,omitempty"` // the run of tools whose message is the topic's last, edited as tools come
+
+	// an infra approval's (remote_infra_ask.go)
+	AskMedia string    `json:"ask_media,omitempty"` // "photo" or "document": its text is the caption, as HTML
+	AskCmd   string    `json:"ask_cmd,omitempty"`   // the command asked about, as last asked
+	AskPane  string    `json:"ask_pane,omitempty"`  // the pane it runs in ("" a file or keys: no result to follow)
+	AskAfter int       `json:"ask_after,omitempty"` // the pane's last command then
+	Runs     []rmWatch `json:"runs,omitempty"`      // approved commands whose result is still to come
+	Sum      string    `json:"sum,omitempty"`       // the turn summary last posted
+	Lost     []string  `json:"lost,omitempty"`      // panes whose dropped link was told
+	Alerts   []string  `json:"alerts,omitempty"`    // the alerts seen (nil: none noted yet)
 }
 
 // remote is the topics and the plan under way.
 type remote struct {
-	topics map[string]*rmTopic // by card id
-	orgs   map[string]orgs.TelegramOrg
-	busy   bool              // a plan is being sent
-	again  bool              // the board changed meanwhile: plan again after
-	from   map[string]string // a card's message that came from its topic: not sent back
-	menus  map[int64]bool    // the groups whose command menu is set this run
-	screen bool              // [telegram] screen, for the Settings topic
-	pinned map[string]bool   // "chat:topic" pinned (or tried) this run
+	topics  map[string]*rmTopic // by card id
+	orgs    map[string]orgs.TelegramOrg
+	busy    bool              // a plan is being sent
+	again   bool              // the board changed meanwhile: plan again after
+	from    map[string]string // a card's message that came from its topic: not sent back
+	menus   map[int64]bool    // the groups whose command menu is set this run
+	screen  bool              // [telegram] screen, for the Settings topic
+	pinned  map[string]bool   // "chat:topic" pinned (or tried) this run
+	risk    map[string]string // Haiku's line on an infra command, by command (remote_infra_ask.go)
+	ticking bool              // a plan is due in rmTickEvery
 }
 
 // rmCommands is an organization group's command menu.
@@ -68,6 +80,8 @@ var rmCommands = []tgbot.Command{
 	{Name: "review", What: "In a card's topic: its branch, the diff, merge, push or PR"},
 	{Name: "canvas", What: "In a card's topic: its canvas as a picture"},
 	{Name: "screen", What: "In the Infra topic: a picture of a terminal, /screen web1"},
+	{Name: "servers", What: "In the Infra topic: open a terminal on a server"},
+	{Name: "quick", What: "In the Infra topic: send a saved request to the infra Claude"},
 	{Name: "help", What: "What this topic does"},
 }
 
@@ -76,7 +90,7 @@ func (u *ui) rmFile() string { return filepath.Join(filepath.Dir(u.path), "teleg
 
 // startRemote reads the topics desk made; after startPhone.
 func (u *ui) startRemote() {
-	u.rm = &remote{topics: map[string]*rmTopic{}, from: map[string]string{}, menus: map[int64]bool{}, pinned: map[string]bool{}}
+	u.rm = &remote{topics: map[string]*rmTopic{}, from: map[string]string{}, menus: map[int64]bool{}, pinned: map[string]bool{}, risk: map[string]string{}}
 	if b, err := os.ReadFile(u.rmFile()); err == nil {
 		json.Unmarshal(b, &u.rm.topics)
 	}
@@ -198,6 +212,16 @@ type rmJob struct {
 	sent    int
 	said    string
 	failure string
+
+	askFile  []byte     // the request goes as this photo or document (askKind), its Out.HTML the caption
+	askKind  string     // "photo", "document" or ""
+	askName  string     // the document's file name
+	askCmd   string     // the infra approval's command, pane and the pane's last command
+	askPane  string     //
+	askAfter int        //
+	askEdit  *tgbot.Out // the request's message as it now reads (Haiku's verdict came): edited in place
+	ops      []rmOp     // results, progress, lost links, alerts: after the rest
+	dirty    bool       // j.t changed in the plan itself (Runs, Lost, Alerts, Sum)
 }
 
 // remoteKick plans and sends what the topics lack, unless a plan is under
@@ -324,26 +348,26 @@ func (u *ui) rmCard(c *kanban.Card, col string, archived bool) *rmJob {
 		}
 	}
 	a := u.asks[c.ID] // its own request first, then its infra session's approval
-	tab, ia := u.infraAsk(c.Key())
-	cur := ""
+	s, ia := u.infraAsk(c.Key())
+	if mode == orgs.MirrorOff {
+		a, ia = nil, nil
+	}
 	switch {
-	case a != nil:
-		cur = a.r.ID
-	case ia != nil:
-		cur = fmt.Sprint("infra:", ia.ID)
-	}
-	if cur != "" && cur != j.t.Ask && mode != orgs.MirrorOff {
-		if a != nil {
-			j.ask = u.rmAsk(c, a)
-		} else {
-			j.ask = u.rmApproval(tab, *ia)
+	case a != nil && a.r.ID != j.t.Ask:
+		if j.t.Ask != "" {
+			u.rmEndAsk(j, false)
 		}
-		j.askID = cur
+		j.ask, j.askID = u.rmAsk(c, a), a.r.ID
+	case a != nil:
+	case ia != nil || strings.HasPrefix(j.t.Ask, "infra:"):
+		u.rmInfraAsk(j, c.Org, s, ia)
+	case j.t.Ask != "":
+		u.rmEndAsk(j, false)
 	}
-	if j.t.Ask != "" && cur != j.t.Ask {
-		j.askEnd = j.t.AskText + "\n\n→ answered"
+	if s != nil {
+		u.rmFollow(j, s.Panes)
 	}
-	if !j.create && j.act == "" && j.name == "" && j.head == "" && len(j.posts) == 0 && j.edit == nil && j.trail == nil && j.ask == nil && j.askEnd == "" && j.sent == j.t.Sent && j.said == j.t.Said {
+	if !j.create && j.act == "" && j.name == "" && j.head == "" && len(j.posts) == 0 && j.edit == nil && j.trail == nil && j.sent == j.t.Sent && j.said == j.t.Said && !j.busy() {
 		return nil
 	}
 	return j
@@ -381,10 +405,11 @@ func rmEmoji(status string) string {
 	return "⏸"
 }
 
-// rmName is card c's topic name: its state, key and ticket, short enough
-// to read in a phone's topic list (the title is in the pinned header).
+// rmName is card c's topic name: its key and ticket, short enough to read
+// in a phone's topic list (the title and state are in the pinned header,
+// edited in place: a topic's rename posts a service line each time).
 func rmName(c *kanban.Card) string {
-	name := rmEmoji(c.Status) + " " + c.Key()
+	name := c.Key()
 	if t := ticketOf(c); t != nil && t.Ref != "" {
 		name += " :: " + t.Ref
 	}
@@ -666,19 +691,47 @@ func rmRun(ctx context.Context, bot *tgbot.Bot, j *rmJob) {
 	}
 	t.Sent, t.Said = j.sent, j.said
 	if j.askEnd != "" {
-		if fail("close a request", bot.Change(ctx, t.AskMsg, tgbot.Out{Chat: t.Chat, Markdown: j.askEnd})) {
+		end := bot.Change(ctx, t.AskMsg, tgbot.Out{Chat: t.Chat, Markdown: j.askEnd})
+		if t.AskMedia != "" {
+			end = bot.Caption(ctx, t.AskMsg, tgbot.Out{Chat: t.Chat, HTML: j.askEnd})
+		}
+		if fail("close a request", end) {
 			return
 		}
-		t.Ask, t.AskMsg, t.AskText = "", 0, ""
+		t.Ask, t.AskMsg, t.AskText, t.AskMedia, t.AskCmd, t.AskPane, t.AskAfter = "", 0, "", "", "", "", 0
 	}
 	if j.ask != nil {
 		o := *j.ask
 		o.Chat, o.Thread = t.Chat, t.Thread
-		msg, err := bot.Post(ctx, o)
+		var msg int64
+		var err error
+		if j.askFile != nil {
+			msg, err = bot.Media(ctx, o, j.askKind, j.askName, j.askFile)
+		} else {
+			msg, err = bot.Post(ctx, o)
+		}
 		if fail("send a request", err) {
 			return
 		}
-		t.Ask, t.AskMsg, t.AskText = j.askID, msg, o.Markdown
+		t.Ask, t.AskMsg, t.AskText = j.askID, msg, cmp.Or(o.Markdown, o.HTML)
+		t.AskMedia, t.AskCmd, t.AskPane, t.AskAfter = j.askKind, j.askCmd, j.askPane, j.askAfter
+	}
+	if j.askEdit != nil {
+		o := *j.askEdit
+		o.Chat = t.Chat
+		edit := bot.Change(ctx, t.AskMsg, o)
+		if t.AskMedia != "" {
+			edit = bot.Caption(ctx, t.AskMsg, o)
+		}
+		if fail("change a request", edit) {
+			return
+		}
+		t.AskText = cmp.Or(o.Markdown, o.HTML)
+	}
+	for _, op := range j.ops {
+		if !rmDo(ctx, bot, t, op, fail) {
+			return
+		}
 	}
 }
 
@@ -705,6 +758,8 @@ func (u *ui) rmIncoming(id string, m *tgbot.Message) {
 	})
 	switch {
 	case took:
+	case m.Reply != nil && u.rmEditAsk(id, m.Reply.ID, text):
+		go bot.React(context.Background(), chat, msg, "✍")
 	case text == "":
 		reply("Text, pictures, files and voice notes reach the card's Claude from here.")
 	case strings.HasPrefix(text, "/stop"):

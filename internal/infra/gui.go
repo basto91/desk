@@ -68,6 +68,9 @@ func (d *driver) loop(m model) {
 			x(&m)
 		case redrawMsg, tickMsg: // terminal output and the clock: a snapshot only if viewSig moved
 			d.update(&m, x)
+			if _, ok := x.(tickMsg); ok { // a command's end, a lost link: Desk Control hears them within the second
+				d.tellStatus(&m)
+			}
 			d.emit(&m)
 			continue
 		default:

@@ -2,8 +2,11 @@ package claude
 
 import (
 	"cmp"
+	"context"
 	"encoding/json"
 	"errors"
+
+	"github.com/lfdominguez/desk/internal/nowin"
 )
 
 // Review is Haiku's read of a command an infra Claude has waited on the user
@@ -43,6 +46,24 @@ func ReviewArgs(cmd, context string) []string {
 	return []string{"-p", "--model", "haiku", "--output-format", "json", "--json-schema", reviewSchema,
 		"--no-session-persistence", "--permission-mode", "dontAsk", "--tools", "", "--strict-mcp-config",
 		reviewBrief + "\n\n" + context + "\n\nThe command:\n" + cmd}
+}
+
+// RunReview asks Haiku about cmd at once (Desk Control's approvals), in dir
+// under account's profile, as Explain does.
+func RunReview(ctx context.Context, home, account, dir, cmd, context string, env ...string) (Review, error) {
+	c, err := Command(home, account, ReviewArgs(cmd, context)...)
+	if err != nil {
+		return Review{}, err
+	}
+	cc := nowin.CommandContext(ctx, c.Path, c.Args[1:]...) // the same, ended by ctx
+	cc.Dir, cc.Env = dir, append(append(c.Env, env...), "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1")
+	out, err := cc.Output()
+	if r, perr := ParseReview(out); perr == nil {
+		return r, nil
+	} else if err == nil {
+		err = perr
+	}
+	return Review{}, err
 }
 
 // ParseReview reads claude's output for ReviewArgs.

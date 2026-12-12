@@ -35,6 +35,7 @@ type phoneState struct {
 	next      int
 	asks      map[string]phoneAsk      // a button's data → what it answers
 	runs      map[string]func() string // a General chat button's data → what it does (remote_general.go)
+	keep      map[string]bool          // those of runs whose message keeps its buttons when pressed
 	cards     map[int64]string         // a message sent → its card's id, for replies
 	gnAsked   bool                     // the Desk agent's turn was asked from here: its answer comes back (deskagent.go)
 	gnSaid    []string                 // what it said this turn
@@ -300,6 +301,7 @@ func (u *ui) phoneData(prefix string) string {
 	old := fmt.Sprint(ph.next - phoneKeep)
 	delete(ph.asks, "p"+old)
 	delete(ph.runs, "g"+old)
+	delete(ph.keep, "g"+old)
 	return fmt.Sprint(prefix, ph.next)
 }
 

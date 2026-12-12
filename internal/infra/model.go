@@ -88,6 +88,7 @@ type Tab struct {
 	lastCtx                  map[int]bool         // sent with the last question
 	pinScreen                bool                 // ^s: send a screen snapshot with the next question
 	pending                  []*approval          // commands waiting for the user, oldest first
+	answered                 []answer             // the last approvals decided, for Desk Control (remote.go)
 	orgCfg                   *orgConfig           // the org's infra config (vaults, nagios, metrics)
 	peerCtx                  []string             // context from peers, sent with the next prompt
 	queue                    []*peerTask          // peer tasks waiting for Claude to be free
@@ -1220,6 +1221,7 @@ func (m *model) answerAs(t *Tab, msg tea.KeyPressMsg, by string) tea.Cmd {
 	if !res.ok {
 		verdict, logged = "✗ denied", "denied"
 	}
+	t.decided(a.id, map[bool]string{true: logged + " by Haiku", false: logged}[by == "haiku"])
 	audit(auditEntry{Org: t.org, Group: t.group, Host: t.paneName(a.pane), Event: "approval", By: by, Cmd: a.cmd, Verdict: logged})
 	// quiet: kept for the report and the saved session, out of the chat, like the commands and
 	// file edits themselves (a file's a.cmd is its whole diff)

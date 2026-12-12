@@ -16,10 +16,16 @@ until you pick what its group gets. A login that doesn't finish (canceled, or a 
 ## A card's topic
 
 The topic opens the first time the card has something to say. Its name is short, to read on a
-phone: the card's state, its key and, when it tracks one, its ticket (`🟢 DESK-12 :: ABC-123`).
-The title is in the pinned header.
+phone: the card's key and, when it tracks one, its ticket (`DESK-12 :: ABC-123`). It stays the
+same whatever the card does (Telegram posts a "renamed the topic" line for every rename), and
+changes only when the ticket does; a topic an older desk named with a state emoji is renamed once.
 
-| Name starts with | The card |
+Its first message, pinned, is the card's header: its key and title, its column and state, its
+links (pull requests, tickets) with their state as a list, and, in its footer, what the session has
+cost, how many turns and how much of the context it uses. It changes in place as the card does,
+without a line in the topic. The state starts its column's line:
+
+| Mark | The card |
 |---|---|
 | 🟢 | Claude is working |
 | 🟡 | your turn |
@@ -28,10 +34,6 @@ The title is in the pinned header.
 | 👀 | ready for review |
 | ✅ | done |
 | ⏸ | idle |
-
-Its first message, pinned, is the card's header: its key and title, its column and state, its
-links (pull requests, tickets) with their state as a list, and, in its footer, what the session has
-cost, how many turns and how much of the context it uses. It changes in place as the card does.
 
 A card that was already talking when you turned its organization on starts its topic with its last
 message, not its whole history.
@@ -72,7 +74,7 @@ seconds behind desk.
   as an image of your message, its caption the text; **any other file** is saved beside the board
   and named in your message by its path, for Claude to read.
 - **/stop** stops Claude's turn; **/help** says what the topic does. The group's command menu
-  lists them, with the Infra topic's **/screen**.
+  lists them, with the Infra topic's **/screen**, **/servers** and **/quick**.
 - **/review** shows the card's [Review](/sessions/review/) when it works in its own worktree: the
   branch against its base, its commits, each changed file with its lines added and removed, and
   the whole diff as a `.diff` file. **Merge**, **Push** and **Open PR** each ask once more
@@ -95,7 +97,7 @@ no Rework, as in desk.
 
 Only your own Telegram account, the one paired with the bot, is heard in the groups: anyone else's
 messages and button presses are ignored. Text, pictures, files and voice notes reach Claude from a
-card's topic, and from the General chat (an Infra topic takes text only). A voice note goes as its words, prefixed 🎙: Telegram's own
+card's topic, and from the General chat (an Infra topic takes text and voice notes). A voice note goes as its words, prefixed 🎙: Telegram's own
 transcription makes them, asked as your logged-in account (it needs Telegram Premium, or the free
 trials Telegram gives). It works in the bot's chat and the groups desk made; a group you linked by
 hand with `/link` can't be named to your account, so there it says so.
@@ -121,23 +123,50 @@ desk keeps which topic belongs to which card in `telegram.json`, beside the boar
 An organization gets one more topic in its group, **Infra**, once an
 [infra session](/servers/overview/) is open. With your account logged in, desk pins **Infra** and the group's
 **General** topic at the top of the topic list, so they don't sink below the cards (a bot can't
-pin topics; a group you linked by hand isn't pinned). Its name follows the infra Claudes: 🔐 waiting for an approval,
-🟢 working, ⏸ otherwise. Its pinned header lists each infra session (the organization's own, and a
-card's) with its state and what each terminal runs right now ("running make deploy", "idle
-prompt").
+pin topics; a group you linked by hand isn't pinned). It stays named **Infra** (one an older desk
+named by its state is renamed once). Its pinned header, edited in place, has the organization's
+own infra session with its state (🔐 waiting for an approval, 🟢 working, 🟡 your turn, ⏸
+otherwise) and what each of its terminals runs right now ("running make deploy", "idle prompt",
+🔌 when its link dropped), then the card tabs on one line ("Card tabs: DESK-78, DESK-89"): each
+reports to its card's topic.
 
-- **The organization's infra Claude's replies** come to the topic (not with Notify). A card's own
-  infra session reports to the card instead: its results arrive in the card's topic as the peer's
-  messages, and what it waits to run comes there too, with the same buttons, after any request of
-  the card's own Claude. Only a card without a topic leaves its infra session's approvals to the
-  Infra topic.
-- **A command or change waiting for approval** comes with **Approve**, **Deny** and **Always**
-  (allowed in this organization from then on, as the window's *always*). A file change or a
-  servers file edit shows its diff and has no Always. Whichever side answers first counts; the
-  message then says *→ answered*.
-- **Anything you write** there goes to the organization's infra Claude as your message, opening
-  its session if it has none (the window stays where it is); while it works, it's queued. Only
-  text: a picture, file or voice note there is turned away.
+- **The organization's infra Claude's replies** come to the topic (not with Notify) once it stops
+  working. When a turn ends, its reply carries a folded list of what it did: each command it ran
+  with its exit code and time, the files it changed, the server notes it saved. A card's own infra
+  session reports to the card instead: its results arrive in the card's topic as the peer's
+  messages, and what it waits to run comes there too, as below, after any request of the card's
+  own Claude. Only a card without a topic leaves its infra session's approvals to the Infra topic.
+- **A command waiting for approval** shows where it runs, Claude's reason, the command, and one
+  line from Haiku on what it risks ("🛡 Haiku: changes services. Restarts nginx…"), asked at once
+  and filled in when it comes. With **Let /screen show a terminal** on and nothing on the screen
+  to mask, it comes as a picture of the terminal it will run in, the command its caption. Its
+  buttons: **Allow**, **Deny**, **Always** (allowed in this organization from then on, as the
+  window's *always*), **Explain** (Haiku's breakdown of the command, part by part, as a reply) and
+  **Copy** (the command to your phone's clipboard).
+- **Reply to an approval with a command** to run that instead, as the window's Edit does: desk
+  reacts ✍, the old message says *→ edited* and the new command is asked again.
+- **A file change** or a servers file edit shows its diff folded under the message, or as a
+  `.diff` file when it's long, and has only Allow and Deny. Whichever side answers first counts;
+  the message then says how (*→ approved*, *→ always*, *→ denied*, *→ approved by Haiku*) and
+  loses its buttons.
+- **An approved command's result** answers its approval: ✅ or ❌, the exit code, how long it
+  took and its last lines, folded and masked; the approval gets 👌 or 👎. A command still running
+  after 15 seconds gets one message instead, moved on as it runs ("Running · 2m0s"), with **Stop**
+  (Ctrl+C to that terminal); its result replaces it.
+- **A terminal whose link dropped** is told once, with **Reconnect** (desk also tries again by
+  itself for a few minutes).
+- **Nagios alerts**: with **Alerts** on for the organization in
+  [Settings → Telegram](/orgs/settings/#telegram) (`alerts = true`), each new alert of its
+  [Nagios](/orgs/alerts/) (not acknowledged or snoozed) posts with **Investigate**, which makes it a
+  card as the Alerts view does. The ones up when it's turned on aren't posted.
+- **Anything you write or say** (a voice note, as its words) there goes to the organization's infra
+  Claude as your message, opening its session if it has none (the window stays where it is); while
+  it works, it's queued. desk reacts 👀 when it has it. A picture or file there is turned away.
+- **/servers** lists the organization's servers as buttons: a tap opens a terminal on that server
+  in its infra session (the window stays where it is).
+- **/quick** offers your saved requests for the infra Claude as buttons, sent with a tap. List
+  them in settings.toml: `quick = ["Disk usage on all servers", "Failed systemd units"]` under
+  `[telegram.orgs.Acme]`.
 - **/screen** sends a picture of a terminal as it is on screen, in desk's colors: the one running
   something, or the one you name (`/screen web1`). It's off until **Let /screen show a terminal**
   is on in [Settings → Telegram](/orgs/settings/#telegram): a terminal can show more than you mean

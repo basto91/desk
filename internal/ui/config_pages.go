@@ -533,6 +533,7 @@ func loadPhone() (phone, acct, diag *cfgEntry) {
 	acct = newEntry(tgAcctKind.key, ar)
 	for org, o := range t.Orgs {
 		acct.ed("mirror." + org).SetText(o.Mirror)
+		acct.on["alerts."+org] = o.Alerts
 	}
 	diag = newEntry(diagKind.key, map[string]any{"dsn": nr.DSN, "errors": nr.Errors, "stalls": nr.Stalls,
 		"breadcrumbs": nr.Breadcrumbs, "logs": nr.Logs, "metrics": nr.Metrics, "agents": nr.Agents})
@@ -593,6 +594,16 @@ func (d *cfgDialog) savePhone() error {
 					}
 					o := t.Orgs[org]
 					o.Mirror = ed.Text()
+					t.Orgs[org] = o
+				}
+			}
+			for k, on := range a.on {
+				if org, ok := strings.CutPrefix(k, "alerts."); ok && (on || t.Orgs[org].Alerts) {
+					if t.Orgs == nil {
+						t.Orgs = map[string]orgs.TelegramOrg{}
+					}
+					o := t.Orgs[org]
+					o.Alerts = on
 					t.Orgs[org] = o
 				}
 			}

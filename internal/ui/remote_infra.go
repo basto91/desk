@@ -15,18 +15,39 @@ import (
 
 // Desk Control's Infra topic: a mirrored organization with an infra
 // session gets one topic (its key "infra:<org>" among the cards'), named
-// by the infra Claudes' state, its pinned header each tab with what its
-// terminals run; its own Claude's replies follow (not in Notify), and each
-// command or change waiting for approval comes with Approve, Deny and
-// Always. What's typed there goes to the organization's infra Claude;
-// /screen shows a terminal when Settings allows it. A card's infra
-// session's news already reaches the card's topic, as peer messages, and
-// its approvals go there too when the card has a topic (rmCard).
+// "Infra" for good (a rename posts a service line, so the state lives in
+// the pinned header, edited in place): the organization's own tab, what
+// its terminals run, and the card tabs (each has its card's topic). Its
+// own Claude's replies follow (not in Notify) with the turn's commands,
+// files and notes folded under; each approval comes as remote_infra_ask.go
+// shows it, and its result after. A lost link, and new Nagios alerts when
+// asked for, post with a button. What's typed or said (a voice note) there
+// goes to the organization's infra Claude; /screen shows a terminal when
+// Settings allows it, /servers opens one, /quick sends a saved request. A
+// card's infra session's news already reaches the card's topic, as peer
+// messages, and its approvals go there too when the card has a topic.
 
-// infraAnswer and infraSay reach the infra workspace; tests replace them.
+// The infra workspace as Desk Control reaches it; tests replace them.
 var (
-	infraAnswer = (*infra.Workspace).Answer
-	infraSay    = (*infra.Workspace).Say
+	infraAnswer  = (*infra.Workspace).Answer
+	infraSay     = (*infra.Workspace).Say
+	infraEdit    = (*infra.Workspace).Edit
+	infraConnect = (*infra.Workspace).Connect
+	infraHosts   = func(w *infra.Workspace, org string) (hosts []string) {
+		if w == nil {
+			return nil
+		}
+		for _, o := range w.Tree() {
+			for _, g := range o.Groups {
+				for _, h := range g.Hosts {
+					if o.Name == org {
+						hosts = append(hosts, h.Name)
+					}
+				}
+			}
+		}
+		return hosts
+	}
 )
 
 // rmInfraKey is org's Infra topic's key in the topics.
@@ -39,15 +60,18 @@ func (u *ui) infraStatus(ss []infra.TabStatus) {
 	u.remoteKick()
 }
 
-// infraAsk is the first approval card key's own infra session waits on,
-// and that session's name; nil when none.
-func (u *ui) infraAsk(key string) (string, *infra.Approval) {
-	for _, s := range u.infraStat {
-		if s.Card == key && len(s.Pending) > 0 {
-			return s.Name, &s.Pending[0]
+// infraAsk is card key's own infra session and the first approval it
+// waits on; nil when none.
+func (u *ui) infraAsk(key string) (*infra.TabStatus, *infra.Approval) {
+	for i := range u.infraStat {
+		if s := &u.infraStat[i]; s.Card == key {
+			if len(s.Pending) > 0 {
+				return s, &s.Pending[0]
+			}
+			return s, nil
 		}
 	}
-	return "", nil
+	return nil, nil
 }
 
 // rmCardTakes says whether card key's topic shows its infra session's
@@ -74,6 +98,11 @@ func (u *ui) rmInfras(seen map[string]bool) (jobs []*rmJob) {
 	return jobs
 }
 
+// rmTabMark is a tab's state as an emoji.
+func rmTabMark(state string) string {
+	return cmp.Or(map[string]string{"approval": "🔐", "working": "🟢", "your turn": "🟡"}[state], "⏸")
+}
+
 // rmInfra is org's Infra topic's job (nil: nothing to do).
 func (u *ui) rmInfra(org string, o orgs.TelegramOrg) *rmJob {
 	var tabs []infra.TabStatus
@@ -93,51 +122,73 @@ func (u *ui) rmInfra(org string, o orgs.TelegramOrg) *rmJob {
 	} else {
 		j.t = *t
 	}
-	emoji := "⏸"
+	var own, from *infra.TabStatus
 	var first *infra.Approval
-	var from string
+	var cards []string
+	var panes []infra.PaneStatus // every tab's, for the commands followed
+	for i := range tabs {
+		s := &tabs[i]
+		panes = append(panes, s.Panes...)
+		if first == nil && len(s.Pending) > 0 && (s.Card == "" || !u.rmCardTakes(s.Card)) {
+			first, from = &s.Pending[0], s
+		}
+		if s.Card != "" {
+			cards = append(cards, s.Card)
+		} else {
+			own = s
+		}
+	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "🖥 **Infra · %s**\n", tgfmt.Escape(org))
-	for _, s := range tabs {
-		mark := map[string]string{"approval": "🔐", "working": "🟢", "your turn": "🟡"}[s.State]
-		switch {
-		case s.State == "approval":
-			emoji = "🔐"
-		case s.State == "working" && emoji != "🔐":
-			emoji = "🟢"
+	if own != nil {
+		fmt.Fprintf(&b, "\n%s **%s** · %s\n", rmTabMark(own.State), tgfmt.Escape(own.Name), tgfmt.Escape(own.State))
+		for _, p := range own.Panes {
+			lost := ""
+			if p.Lost {
+				lost = " · 🔌 link lost"
+			}
+			fmt.Fprintf(&b, "- %s %s%s\n", rmCode(p.Name), tgfmt.Escape(p.Status), lost)
 		}
-		fmt.Fprintf(&b, "\n%s **%s** · %s\n", cmp.Or(mark, "⏸"), tgfmt.Escape(s.Name), tgfmt.Escape(s.State))
-		for _, p := range s.Panes {
-			fmt.Fprintf(&b, "- `%s` %s\n", strings.ReplaceAll(p.Name, "`", "'"), tgfmt.Escape(p.Status))
-		}
-		if first == nil && len(s.Pending) > 0 && (s.Card == "" || !u.rmCardTakes(s.Card)) {
-			first, from = &s.Pending[0], s.Name
-		}
-		if s.Card == "" && s.Last != "" && o.Mirror != orgs.MirrorNotify && s.Last != j.t.Said {
-			j.said = s.Last
-			j.posts = tgfmt.Split(tgfmt.Redact(s.Last), tgfmt.RichMax)
-		}
+	} else {
+		b.WriteString("\n_No infra session open._\n")
 	}
-	if len(tabs) == 0 {
-		b.WriteString("\n_No infra session open._")
+	if len(cards) > 0 {
+		b.WriteString("\nCard tabs: " + tgfmt.Escape(strings.Join(cards, ", ")) + "\n")
 	}
-	if j.said == "" {
-		j.said = j.t.Said
-	}
-	if name := emoji + " Infra"; name != j.t.Name {
-		j.name = name
-	}
+	b.WriteString("\n/servers · /quick · /screen · /help")
 	if head := strings.TrimSpace(b.String()); head != j.t.Head {
 		j.head = head
 	}
-	j.sent = j.t.Sent
-	if first != nil && fmt.Sprint("infra:", first.ID) != j.t.Ask {
-		j.ask, j.askID = u.rmApproval(from, *first), fmt.Sprint("infra:", first.ID)
+	if j.create || j.t.Name != "Infra" { // an older desk's "🟢 Infra" renamed once
+		j.name = "Infra"
 	}
-	if j.t.Ask != "" && (first == nil || fmt.Sprint("infra:", first.ID) != j.t.Ask) {
-		j.askEnd = j.t.AskText + "\n\n→ answered"
+	j.sent, j.said = j.t.Sent, j.t.Said
+	if own != nil && o.Mirror != orgs.MirrorNotify && own.State != "working" {
+		var parts []string
+		if own.Last != "" && own.Last != j.t.Said {
+			j.said = own.Last
+			parts = append(parts, tgfmt.Redact(own.Last))
+		}
+		if sum := rmTurn(*own); sum != "" && sum != j.t.Sum && own.State != "approval" { // the turn ended
+			j.t.Sum, j.dirty = sum, true
+			parts = append(parts, sum)
+		}
+		if len(parts) > 0 {
+			j.posts = tgfmt.Split(strings.Join(parts, "\n\n"), tgfmt.RichMax)
+		}
 	}
-	if !j.create && j.name == "" && j.head == "" && len(j.posts) == 0 && j.ask == nil && j.askEnd == "" && j.said == j.t.Said {
+	if first != nil || strings.HasPrefix(j.t.Ask, "infra:") {
+		if from == nil {
+			from = &infra.TabStatus{}
+		}
+		u.rmInfraAsk(j, org, from, first)
+	}
+	u.rmFollow(j, panes)
+	if own != nil {
+		u.rmLost(j, own.Panes)
+	}
+	u.rmAlerts(j, org, o)
+	if !j.create && j.name == "" && j.head == "" && len(j.posts) == 0 && j.said == j.t.Said && !j.busy() {
 		return nil
 	}
 	return j
@@ -152,37 +203,9 @@ func clipKeep(s string, n int) string {
 	return s
 }
 
-// rmApproval is approval a of tab as a message with Approve, Deny and,
-// unless it's Fixed, Always (this organization).
-func (u *ui) rmApproval(tab string, a infra.Approval) *tgbot.Out {
-	o := &tgbot.Out{}
-	what := tgfmt.Escape(tab) + " wants to run"
-	if a.Host != "" {
-		what += " on `" + strings.ReplaceAll(a.Host, "`", "'") + "`"
-	}
-	body := tgfmt.Fence("sh", tgfmt.Redact(a.Cmd))
-	if a.Title != "" {
-		what, body = tgfmt.Escape(a.Title), tgfmt.Fence("diff", clipKeep(tgfmt.Redact(a.Cmd), 3000))
-	}
-	o.Markdown = "🔐 **" + what + "**\n\n"
-	if a.Reason != "" {
-		o.Markdown += tgfmt.Escape(a.Reason) + "\n\n"
-	}
-	o.Markdown += body
-	id, w := a.ID, u.infra
-	answer := func(v, said string) func() string {
-		return func() string { infraAnswer(w, id, v); return said }
-	}
-	row := []tgbot.Button{u.gnButton("Approve", "success", answer("y", "Approved")), u.gnButton("Deny", "danger", answer("n", "Denied"))}
-	if !a.Fixed {
-		row = append(row, u.gnButton("Always", "", answer("a", "Always allowed in this organization")))
-	}
-	o.Rows = [][]tgbot.Button{row}
-	return o
-}
-
-// rmInfraIncoming is what the user typed in org's Infra topic: /screen,
-// /help, else a message for the organization's infra Claude.
+// rmInfraIncoming is what the user sent in org's Infra topic: a command,
+// a reply that edits the approval it answers, else a message (typed, or a
+// voice note's words) for the organization's infra Claude.
 func (u *ui) rmInfraIncoming(org string, m *tgbot.Message) {
 	text := strings.TrimSpace(m.Text)
 	bot, chat, thread, msg := u.phone.bot, m.Chat.ID, m.Thread, m.ID
@@ -194,9 +217,27 @@ func (u *ui) rmInfraIncoming(org string, m *tgbot.Message) {
 			bot.Post(ctx, o)
 		}()
 	}
+	react := func(emoji string) {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			bot.React(ctx, chat, msg, emoji)
+		}()
+	}
+	say := func(text string) {
+		if !infraSay(u.infra, org, text) {
+			post(tgbot.Out{Text: "desk has no infra for " + org + " now."})
+			return
+		}
+		react("👀")
+	}
 	switch {
+	case m.Voice != nil:
+		u.tgVoice(m, func(s string) { post(tgbot.Out{Text: s}) }, func(text, _, _ string) { say(text) })
+	case m.Reply != nil && u.rmEditAsk(rmInfraKey(org), m.Reply.ID, text):
+		react("✍")
 	case text == "":
-		post(tgbot.Out{Text: "Only text reaches the infra Claude from here, for now."})
+		post(tgbot.Out{Text: "Text and voice notes reach the infra Claude from here."})
 	case strings.HasPrefix(text, "/screen"):
 		o, pic := u.rmScreen(org, strings.TrimSpace(strings.TrimPrefix(text, "/screen")))
 		if pic == nil {
@@ -210,17 +251,64 @@ func (u *ui) rmInfraIncoming(org string, m *tgbot.Message) {
 				u.later(func() { u.showToast("Telegram: "+firstLine(err.Error()), true) })
 			}
 		}()
+	case strings.HasPrefix(text, "/servers"):
+		post(u.rmServers(org))
+	case strings.HasPrefix(text, "/quick"):
+		post(u.rmQuick(org))
 	case strings.HasPrefix(text, "/help"), strings.HasPrefix(text, "/start"):
-		post(tgbot.Out{Text: "Write here and it goes to " + org + "'s infra Claude. Buttons answer what it waits on. /screen shows a terminal (/screen web1), when Settings → Telegram allows it."})
-	case !infraSay(u.infra, org, text):
-		post(tgbot.Out{Text: "desk has no infra for " + org + " now."})
+		post(tgbot.Out{Text: "Write or say (a voice note) here and it goes to " + org + "'s infra Claude. Buttons answer what it waits on; reply to an approval with a command to run that instead. " +
+			"/servers opens a terminal on a server, /quick sends a saved request, /screen shows a terminal (/screen web1) when Settings → Telegram allows it."})
 	default:
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
-			bot.React(ctx, chat, msg, "👀")
-		}()
+		say(text)
 	}
+}
+
+// rmServersMax is the most servers /servers lists.
+const rmServersMax = 60
+
+// rmServers is org's servers as buttons that open a terminal on one, in
+// the organization's own infra tab.
+func (u *ui) rmServers(org string) tgbot.Out {
+	hosts := infraHosts(u.infra, org)
+	if len(hosts) == 0 {
+		return tgbot.Out{Text: "desk has no servers for " + org + "."}
+	}
+	o := tgbot.Out{Text: "Open a terminal on:"}
+	w := u.infra
+	for i, h := range hosts[:min(len(hosts), rmServersMax)] {
+		if i%2 == 0 {
+			o.Rows = append(o.Rows, nil)
+		}
+		o.Rows[len(o.Rows)-1] = append(o.Rows[len(o.Rows)-1], u.gnKeepButton(h, "", func() string {
+			if !infraConnect(w, org, h) {
+				return "desk has no infra for " + org + " now"
+			}
+			return "Opening " + h
+		}))
+	}
+	if len(hosts) > rmServersMax {
+		o.Text += fmt.Sprintf(" (the first %d of %d)", rmServersMax, len(hosts))
+	}
+	return o
+}
+
+// rmQuick is org's saved requests ([telegram.orgs.<org>] quick) as
+// buttons, each sent to its infra Claude on a tap.
+func (u *ui) rmQuick(org string) tgbot.Out {
+	qs := u.rm.orgs[org].Quick
+	if len(qs) == 0 {
+		return tgbot.Out{Text: "No quick requests for " + org + " yet: list them as quick = [\"Disk usage on all servers\"] under [telegram.orgs." + org + "] in desk's settings.toml."}
+	}
+	o, w := tgbot.Out{Text: "Send to the infra Claude:"}, u.infra
+	for _, q := range qs {
+		o.Rows = append(o.Rows, []tgbot.Button{u.gnKeepButton(tgfmt.Clip(q, 60), "", func() string {
+			if !infraSay(w, org, q) {
+				return "desk has no infra for " + org + " now"
+			}
+			return "Sent"
+		})})
+	}
+	return o
 }
 
 // rmScreen is a terminal of org's infra: the pane named host, else the
