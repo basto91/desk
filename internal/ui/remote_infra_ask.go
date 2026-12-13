@@ -16,6 +16,7 @@ import (
 	"github.com/lfdominguez/desk/internal/orgs"
 	"github.com/lfdominguez/desk/internal/tgbot"
 	"github.com/lfdominguez/desk/internal/tgfmt"
+	"github.com/lfdominguez/desk/internal/tgpic"
 )
 
 // An infra approval in Desk Control (the Infra topic's, or a card's infra
@@ -23,7 +24,9 @@ import (
 // command as its caption when Settings allows /screen and nothing on it is
 // masked, Claude's reason, Haiku's one-line verdict (asked at once, edited
 // in when it comes), and Allow, Deny, Always, Explain and Copy. A reply to
-// it edits the command (asked again); a long diff goes as a .diff document.
+// it edits the command (asked again). A file's diff goes as its picture
+// (remote_pics.go), the text folded in the caption or after it as a .diff
+// document; one Redact would mask goes as text (a long one as the document).
 // Once answered the message says how. An approved command's result answers
 // it: exit code, time, the last lines; one that runs long gets a message
 // edited as it runs, with Stop. Also here: a lost link (Reconnect), a new
@@ -56,13 +59,16 @@ type rmWatch struct {
 // rmOp is one message about the infra besides the plan's posts: posted (a
 // reply when out.Reply is set) or, with edit, an edit of that message; run
 // (1 + an index into Runs) takes the posted message as that watch's Prog;
-// react puts emoji under message react.
+// react puts emoji under message react; with file, it goes as that
+// document named name, out its caption.
 type rmOp struct {
 	out   tgbot.Out
 	edit  int64
 	run   int
 	react int64
 	emoji string
+	file  []byte
+	name  string
 }
 
 // busy says j has a request, an op or a change of its own to send or keep.
@@ -79,7 +85,13 @@ func rmDo(ctx context.Context, bot *tgbot.Bot, t *rmTopic, op rmOp, fail func(st
 			return false
 		}
 	} else {
-		msg, err := bot.Post(ctx, o)
+		var msg int64
+		var err error
+		if op.file != nil {
+			msg, err = bot.Media(ctx, o, "document", op.name, op.file)
+		} else {
+			msg, err = bot.Post(ctx, o)
+		}
 		if fail("send a message", err) {
 			return false
 		}
@@ -154,6 +166,8 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	var kind, name string
 	var file []byte
 	switch {
+	case a.Title != "" && tgfmt.Redact(a.Cmd) == a.Cmd: // a picture can't be masked
+		kind, name, file = "photo", "change.png", tgpic.Diff(cmp.Or(a.File, a.Title), a.Cmd)
 	case a.Title != "" && tgfmt.Len(a.Cmd) > rmDiffInline:
 		kind, name, file = "document", "change.diff", []byte(tgfmt.Redact(a.Cmd))
 	case a.Title == "" && pane != nil && pane.Picture != nil && pane.Screen != nil && orgs.PhoneSettings().Screen:
@@ -167,6 +181,9 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	if kind != "" && tgfmt.Len(o.HTML) > 1024 { // too long for a caption: as text
 		kind, file = "", nil
 		o = rmApprovalOut(s.Name, *a, "", risk)
+	}
+	if kind == "photo" && a.Title != "" && !strings.Contains(o.HTML, "</pre>") { // the caption couldn't fold it
+		j.ops = append(j.ops, rmDiffDoc(a.Cmd, "change.diff"))
 	}
 	o.Rows = u.rmApprovalRows(org, *a)
 	j.ask, j.askID, j.askKind, j.askName, j.askFile, j.askCmd = &o, key, kind, name, file, a.Cmd
@@ -204,9 +221,12 @@ func rmApprovalOut(tab string, a infra.Approval, media, risk string) tgbot.Out {
 		if a.Reason != "" {
 			h += "\n<blockquote expandable>" + html.EscapeString(a.Reason) + "</blockquote>"
 		}
-		if a.Title == "" {
+		switch {
+		case a.Title == "":
 			h += "\n<pre>" + html.EscapeString(clipKeep(cmd, 600)) + "</pre>"
-		} else {
+		case media == "photo": // the diff's picture
+			h, _ = rmDiffCaption(h, cmd)
+		default:
 			h += fmt.Sprintf("\nThe diff, %d lines, is the file above.", strings.Count(cmd, "\n")+1)
 		}
 		if risk != "" {

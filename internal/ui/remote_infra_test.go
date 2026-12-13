@@ -173,13 +173,17 @@ func TestRemoteInfra(t *testing.T) {
 		Pending:  []infra.Approval{{ID: 8, Cmd: "--- a\n+++ b\n" + strings.Repeat("x", 4000), Title: "Edit /etc/hosts", Fixed: true}},
 		Answered: map[int]string{7: "always"}}})
 	top = h.topicOf(rmInfraKey("Acme"))
-	if top.Ask != "infra:8" || top.AskMedia != "document" || !strings.Contains(fmt.Sprint(f.Last("editMessageText")), "→ always") {
+	if top.Ask != "infra:8" || top.AskMedia != "photo" || !strings.Contains(fmt.Sprint(f.Last("editMessageText")), "→ always") {
 		t.Fatalf("ask %+v, edit %v", top, f.Last("editMessageText"))
 	}
-	doc := f.Last("sendDocument")
-	if !strings.HasPrefix(fmt.Sprint(doc["file"]), "--- a\n+++ b\nxxx") || doc["parse_mode"] != "HTML" || !strings.Contains(fmt.Sprint(doc["caption"]), "<b>Edit /etc/hosts</b>") ||
-		strings.Contains(fmt.Sprint(doc["reply_markup"]), "Always") {
-		t.Fatalf("diff approval %v", doc)
+	pic, doc := f.Last("sendPhoto"), f.Last("sendDocument")
+	if !strings.HasPrefix(fmt.Sprint(pic["file"]), "\x89PNG") || pic["parse_mode"] != "HTML" || !strings.Contains(fmt.Sprint(pic["caption"]), "<b>Edit /etc/hosts</b>") ||
+		!strings.Contains(fmt.Sprint(pic["caption"]), "follows as a file") || strings.Contains(fmt.Sprint(pic["reply_markup"]), "Always") ||
+		!strings.Contains(fmt.Sprint(pic["reply_markup"]), "Allow") {
+		t.Fatalf("diff approval %v", pic)
+	}
+	if !strings.HasPrefix(fmt.Sprint(doc["file"]), "--- a\n+++ b\nxxx") || doc["file_name"] != "change.diff" {
+		t.Fatalf("the diff's document %v", doc)
 	}
 	h.u.infraStatus([]infra.TabStatus{{Org: "Acme", Name: "Acme", State: "working", Last: "Disk is fine."}})
 	if top = h.topicOf(rmInfraKey("Acme")); top.Name != "Infra" || !strings.Contains(top.Head, "🟢 **Acme** · working") || len(f.Calls("editForumTopic")) != 0 {

@@ -358,6 +358,7 @@ func (u *ui) rmCard(c *kanban.Card, col string, archived bool) *rmJob {
 			u.rmEndAsk(j, false)
 		}
 		j.ask, j.askID = u.rmAsk(c, a), a.r.ID
+		u.rmEditPic(j, a)
 	case a != nil:
 	case ia != nil || strings.HasPrefix(j.t.Ask, "infra:"):
 		u.rmInfraAsk(j, c.Org, s, ia)

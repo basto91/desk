@@ -8,6 +8,12 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ### Added
 
+- **Pictures in Desk Control.** A file change waiting for approval (an infra file approval, a
+  card's Edit or Write) comes as a picture of its colored diff, with line numbers, the diff folded
+  in the caption to copy or sent after it as a `.diff` file when long (one with something desk
+  would mask stays text). `/board` and `/digest` answer with a picture of the cards, then the text,
+  and the new **/time** command sends the Time view's tiles and bars, with Today, This week,
+  Last 7 days and This month as buttons.
 - **A much more useful Infra topic in Desk Control.** An approval comes as a picture of the
   terminal it will run in (with **Let /screen show a terminal** on and nothing to mask), the
   command its caption, with Claude's reason and a one-line verdict from Haiku, asked at once.
