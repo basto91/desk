@@ -66,7 +66,11 @@ seconds behind desk.
 ## Answering from the topic
 
 - **A permission request** ("Wants to run …") comes with **Allow once**, **Deny** and **Allow
-  every Bash** (the tool it asks for, for the rest of desk's run). A **question** with one answer
+  every Bash** (the tool it asks for, for the rest of desk's run). An **Edit** or **Write** comes
+  as a picture of its diff against the file (line numbers, removed lines on red, added on green,
+  the first 60 rows and how many more), the diff folded in its caption to copy, or sent after it
+  as a `.diff` file when it's too long; a diff with something desk would mask comes as text,
+  masked. A **question** with one answer
   comes with its options. Whichever side answers first counts, desk or the topic; the request's
   message then says *→ answered* and loses its buttons.
 - **Anything you write** in the topic goes to the card's Claude as your message, as if typed in
@@ -145,8 +149,9 @@ reports to its card's topic.
   **Copy** (the command to your phone's clipboard).
 - **Reply to an approval with a command** to run that instead, as the window's Edit does: desk
   reacts ✍, the old message says *→ edited* and the new command is asked again.
-- **A file change** or a servers file edit shows its diff folded under the message, or as a
-  `.diff` file when it's long, and has only Allow and Deny. Whichever side answers first counts;
+- **A file change** or a servers file edit comes as a picture of its diff, the diff folded in
+  its caption, or sent after it as a `.diff` file when it's long; one with something desk would
+  mask comes as text instead (masked; as the `.diff` file when long). It has only Allow and Deny. Whichever side answers first counts;
   the message then says how (*→ approved*, *→ always*, *→ denied*, *→ approved by Haiku*) and
   loses its buttons.
 - **An approved command's result** answers its approval: ✅ or ❌, the exit code, how long it
@@ -181,14 +186,15 @@ whole board. The commands are in the chat's menu:
 
 | Command | What it does |
 |---|---|
-| `/board`, `/board Acme` | The board by column, each card with its state; Done only counted. |
+| `/board`, `/board Acme` | The board as a picture (tiles for open, your turn and done; each column's cards with their key, state and labels; a board too tall for one picture shows fewer cards a column, then counts the columns it leaves out at the bottom), then in words: by column, each card with its state; Done only counted. |
 | `/inbox` | The cards waiting on you: a request, your turn, a block, a failure, a review. |
 | `/find login` | Cards on the board and in the archive that match, as desk's search matches. |
 | `/card DESK-12` | One card: its header, notes and last reply. **Start it** when it hasn't started, **Stop its turn** while it works. Reply to the message to write to its Claude. |
 | `/new @Acme fix the login #auth !high tomorrow` | A new card in To do, read as the [new card dialog](/board/cards/) reads it. Without an organization, buttons ask which. **Improve it** runs it through Improve with Claude, as the dialog's Improve (the tickets and pull requests it links read first), and the card takes the draft unless it started meanwhile; **Start it** starts it. |
 | `/session Acme/api why is the build slow?` | An [ad-hoc session](/sessions/adhoc/) in that organization (and folder, when it names one), asked the question when there is one. Without an organization, buttons ask which. Reply to its message to talk to it; with the organization mirrored it gets its topic like a card. |
 | `/tickets`, `/alerts`, `/ci` | Your assigned tickets, Nagios alerts, and the CI that failed or is running; each takes an organization too. |
-| `/digest`, `/digest week` | The [Digest](/board/digest/): today, `yesterday` or `week`. |
+| `/digest`, `/digest week` | The [Digest](/board/digest/): today, `yesterday` or `week`, as a picture (a tile and the cards of each part: done, in review, blocked, in progress), then in words. |
+| `/time`, `/time week` | Where the time went, as the [Time](/board/time/) view: `today`, `week`, `7days` or `month`, as a picture (your time, Claude's, cards finished, cycle and lead time, a bar a day, a bar per organization), then in words. The other ranges are buttons under the picture. |
 | `/company`, `/company Acme` | The [Company](/orgs/company/) in words: each organization's cards with a session by state (needs you, stuck, your turn, working, ready), the leads with briefs waiting, the last hand-offs and what it spent today. |
 | `/drawings`, `/drawings Acme` | The drawings as buttons; the one you press comes as a picture. |
 | `/review DESK-12` | A card's Review, as `/review` in its topic: its branch, the diff as a file, Merge, Push and Open PR, each asked twice. |

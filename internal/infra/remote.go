@@ -52,6 +52,7 @@ const ranKeep = 10
 type Approval struct {
 	ID                       int
 	Host, Cmd, Reason, Title string // Title: a file change's or a servers edit's (Cmd is then its diff)
+	File                     string // the file Cmd's diff changes ("host:path"), "" none
 	Fixed                    bool   // approve or deny only: no always, no edit
 	Keys                     bool   // keys to send, not a command line
 	Context                  string // where it runs and why, as Haiku's review reads it
@@ -134,7 +135,7 @@ func (d *driver) statuses(m *model) []TabStatus {
 			s.Panes = append(s.Panes, ps)
 		}
 		for _, a := range t.pending {
-			s.Pending = append(s.Pending, Approval{ID: a.id, Host: t.paneName(a.pane), Cmd: a.cmd, Reason: a.reason, Title: a.title,
+			s.Pending = append(s.Pending, Approval{ID: a.id, Host: t.paneName(a.pane), Cmd: a.cmd, Reason: a.reason, Title: a.title, File: a.file,
 				Fixed: a.fixed(), Keys: a.keys, Context: t.reviewContext(a)})
 		}
 		out = append(out, s)

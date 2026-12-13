@@ -52,6 +52,31 @@ func (u *ui) digestDone(org string, since time.Time) []kanban.Card {
 	return out
 }
 
+// digestParts are the digest's parts, as it names them; digestCols the
+// board's columns they read (Done: digestDone).
+var (
+	digestParts = []string{"Done", "In review", "Blocked", "In progress"}
+	digestCols  = []string{"Done", "Review", "Blocked", "In progress"}
+)
+
+// digestCards is org's cards ("" all) of each of digestParts since then:
+// finished, or in its column and updated.
+func (u *ui) digestCards(org string, since time.Time) [][]kanban.Card {
+	out := [][]kanban.Card{u.digestDone(org, since)}
+	for _, col := range digestCols[1:] {
+		var cs []kanban.Card
+		if i := u.b.Column(col); i >= 0 {
+			for _, c := range u.b.Columns[i].Cards {
+				if (org == "" || c.Org == org) && !c.Updated.Before(since) && c.Parent == "" && !c.AdHoc {
+					cs = append(cs, c)
+				}
+			}
+		}
+		out = append(out, cs)
+	}
+	return out
+}
+
 // digestText is the digest of org ("" all) since then, as Markdown.
 func (u *ui) digestText(org string, since time.Time) string {
 	line := func(c kanban.Card) string {
@@ -73,34 +98,22 @@ func (u *ui) digestText(org string, since time.Time) string {
 		}
 		return s + "\n"
 	}
-	by := map[string]map[string][]kanban.Card{} // org → part → cards
-	add := func(part string, c kanban.Card) {
-		if by[c.Org] == nil {
-			by[c.Org] = map[string][]kanban.Card{}
-		}
-		by[c.Org][part] = append(by[c.Org][part], c)
-	}
-	for _, c := range u.digestDone(org, since) {
-		add("Done", c)
-	}
-	for _, col := range []string{"Review", "Blocked", "In progress"} {
-		i := u.b.Column(col)
-		if i < 0 {
-			continue
-		}
-		for _, c := range u.b.Columns[i].Cards {
-			if (org == "" || c.Org == org) && !c.Updated.Before(since) && c.Parent == "" && !c.AdHoc {
-				add(col, c)
+	by := map[string]map[int][]kanban.Card{} // org → part → cards
+	for part, cs := range u.digestCards(org, since) {
+		for _, c := range cs {
+			if by[c.Org] == nil {
+				by[c.Org] = map[int][]kanban.Card{}
 			}
+			by[c.Org][part] = append(by[c.Org][part], c)
 		}
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "**Digest since %s**\n", since.Format("Mon Jan 2"))
 	for _, o := range slices.Sorted(maps.Keys(by)) {
 		fmt.Fprintf(&b, "\n### %s\n", cmpName(o))
-		for _, part := range [][2]string{{"Done", "Done"}, {"Review", "In review"}, {"Blocked", "Blocked"}, {"In progress", "In progress"}} {
-			if cs := by[o][part[0]]; len(cs) > 0 {
-				fmt.Fprintf(&b, "\n**%s**\n", part[1])
+		for part, name := range digestParts {
+			if cs := by[o][part]; len(cs) > 0 {
+				fmt.Fprintf(&b, "\n**%s**\n", name)
 				for _, c := range cs {
 					b.WriteString(line(c))
 				}

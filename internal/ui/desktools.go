@@ -105,7 +105,7 @@ func (u *ui) deskBoard(name string, a deskArgs, raw json.RawMessage) (string, er
 		}
 		return u.digestText("", digestSince(span, time.Now())), nil
 	case "time_report":
-		span := slices.Index([]string{"today", "week", "7days", "month"}, cmp.Or(a.Range, "today"))
+		span := slices.Index(timeWords, cmp.Or(a.Range, "today"))
 		if span < 0 {
 			return "", fmt.Errorf("range: today, week, 7days or month, not %q", a.Range)
 		}
