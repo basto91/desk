@@ -164,16 +164,18 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	}
 	pane := paneNamed(s.Panes, a.Host)
 	var kind, name string
-	var file []byte
+	var file func() []byte
 	switch {
 	case a.Title != "" && tgfmt.Redact(a.Cmd) == a.Cmd: // a picture can't be masked
-		kind, name, file = "photo", "change.png", tgpic.Diff(cmp.Or(a.File, a.Title), a.Cmd)
+		title, d := cmp.Or(a.File, a.Title), a.Cmd
+		kind, name, file = "photo", "change.png", func() []byte { return tgpic.Diff(title, d) }
 	case a.Title != "" && tgfmt.Len(a.Cmd) > rmDiffInline:
-		kind, name, file = "document", "change.diff", []byte(tgfmt.Redact(a.Cmd))
+		d := []byte(tgfmt.Redact(a.Cmd))
+		kind, name, file = "document", "change.diff", func() []byte { return d }
 	case a.Title == "" && pane != nil && pane.Picture != nil && pane.Screen != nil && orgs.PhoneSettings().Screen:
 		if scr := pane.Screen(); tgfmt.Redact(scr) == scr { // a picture can't be masked
-			if pic := pane.Picture(); pic != nil {
-				kind, name, file = "photo", "screen.png", pic
+			if pic := pane.Picture(); pic != nil { // the screen as it is now, not when sent
+				kind, name, file = "photo", "screen.png", func() []byte { return pic }
 			}
 		}
 	}

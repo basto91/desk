@@ -104,19 +104,64 @@ type edit struct {
 	All bool   `json:"replace_all"`
 }
 
-// rmEditPic makes j's request for card request a, when it is a file's
-// edit nothing in would mask, a photo of its diff captioned with it.
-func (u *ui) rmEditPic(j *rmJob, a *askState) {
+// diffPic is a card's file edit as Telegram gets it: a photo of its diff.
+type diffPic struct {
+	caption    string        // HTML, the diff folded in when it fits
+	draw       func() []byte // the picture: pure, for any goroutine
+	diff, name string        // the diff as a document named name, when the caption can't fold it ("" otherwise)
+}
+
+// editPic is card request a as a diffPic under head (HTML), nil when it
+// isn't a file's edit or something in it would be masked (a picture can't
+// be masked: it goes as text then).
+func editPic(a *askState, head string) *diffPic {
 	path, verb, d := editDiff(a)
-	if d == "" || tgfmt.Redact(d) != d || tgfmt.Redact(path) != path { // a picture can't be masked
+	if d == "" || tgfmt.Redact(d) != d || tgfmt.Redact(path) != path {
+		return nil
+	}
+	h, fits := rmDiffCaption(head+"🔐 <b>Wants to "+verb+"</b> <code>"+html.EscapeString(path)+"</code>", d)
+	p := &diffPic{caption: h, draw: func() []byte { return tgpic.Diff(path, d) }}
+	if !fits {
+		p.diff, p.name = d, filepath.Base(path)+".diff"
+	}
+	return p
+}
+
+// rmEditPic makes j's request for card request a, when editPic takes it,
+// a photo of its diff, the document after it when the caption can't hold it.
+func (u *ui) rmEditPic(j *rmJob, a *askState) {
+	p := editPic(a, "")
+	if p == nil {
 		return
 	}
-	h, fits := rmDiffCaption("🔐 <b>Wants to "+verb+"</b> <code>"+html.EscapeString(path)+"</code>", d)
-	j.ask.Markdown, j.ask.HTML = "", h
-	j.askKind, j.askName, j.askFile = "photo", "edit.png", tgpic.Diff(path, d)
-	if !fits {
-		j.ops = append(j.ops, rmDiffDoc(d, filepath.Base(path)+".diff"))
+	j.ask.Markdown, j.ask.HTML = "", p.caption
+	j.askKind, j.askName, j.askFile = "photo", "edit.png", p.draw
+	if p.diff != "" {
+		j.ops = append(j.ops, rmDiffDoc(p.diff, p.name))
 	}
+}
+
+// phonePic sends card's diffPic p to the private chat's thread with rows
+// (off the UI goroutine), then its document when it has one; the photo is
+// kept as card's for the replies to it.
+func (u *ui) phonePic(thread int64, p *diffPic, rows [][]tgbot.Button, card string) {
+	bot, chat := u.phone.bot, u.phone.chat
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		defer cancel()
+		id, err := bot.Media(ctx, tgbot.Out{Chat: chat, Thread: thread, HTML: p.caption, Rows: rows}, "photo", "edit.png", p.draw())
+		if err == nil && p.diff != "" {
+			_, err = bot.Media(ctx, tgbot.Out{Chat: chat, Thread: thread, Text: "The whole diff", Silent: true}, "document", p.name, []byte(p.diff))
+		}
+		u.later(func() {
+			if id != 0 {
+				u.phone.cards[id] = card
+			}
+			if err != nil {
+				u.showToast("Phone: "+firstLine(err.Error()), true)
+			}
+		})
+	}()
 }
 
 // gnPicAt sends the picture pic draws (off the UI goroutine) as a photo
@@ -163,7 +208,7 @@ func (u *ui) gnBoardPic(org string) {
 		}
 		org = o
 	}
-	b := tgpic.Board{Title: cmp.Or(org, "The board")}
+	b := tgpic.Board{Title: cmp.Or(org, "The board"), Of: "column"}
 	open, waiting, done := 0, 0, 0
 	for i, col := range u.b.Columns {
 		s := tgpic.Section{Title: col.Title, Color: u.colAccent(i)}
@@ -194,7 +239,7 @@ func (u *ui) gnBoardPic(org string) {
 // a tile and a section per part, then digestText.
 func (u *ui) gnDigestPic(span int) {
 	since := digestSince(span, time.Now())
-	b := tgpic.Board{Title: "Digest", Sub: "Since " + since.Format("Mon Jan 2")}
+	b := tgpic.Board{Title: "Digest", Sub: "Since " + since.Format("Mon Jan 2"), Of: "part"}
 	tones := []color.NRGBA{kit.CGreen, kit.Accents[5], kit.COrange, kit.Accents[7]}
 	for part, cs := range u.digestCards("", since) {
 		b.Tiles = append(b.Tiles, tgpic.Tile{Label: digestParts[part], Value: fmt.Sprint(len(cs)), Color: tones[part]})

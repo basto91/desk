@@ -12,6 +12,7 @@ import (
 	"github.com/lfdominguez/desk/internal/diff"
 	"github.com/lfdominguez/desk/internal/infra"
 	"github.com/lfdominguez/desk/internal/kanban"
+	"github.com/lfdominguez/desk/internal/tgbot"
 )
 
 // TestRemoteDiffPhoto: an infra file approval goes as its diff's picture,
@@ -91,6 +92,67 @@ func TestRemoteEditLong(t *testing.T) {
 	h.pumpUntil("the document", func() bool { return f.Last("sendDocument") != nil })
 	if d := f.Last("sendDocument"); d["file_name"] != "notes.txt.diff" || !strings.Contains(fmt.Sprint(f.Last("sendPhoto")["caption"]), "follows as a file") {
 		t.Fatalf("document %v", d)
+	}
+}
+
+// phoneEdit asks the phone (card c not mirrored: Globex) for tool's edit
+// with input in.
+func phoneEdit(h *harness, tool string, in map[string]any) (*kanban.Card, *fakeClaude) {
+	c := h.u.b.Add(h.u.b.Column("In progress"), kanban.Card{Title: "Fix main", Org: "Globex", Status: kanban.StatusWorking})
+	fk := &fakeClaude{}
+	h.u.procs[c.ID] = fk
+	b, _ := json.Marshal(in)
+	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r1", Tool: tool, Input: b, Line: tool + " " + fmt.Sprint(in["file_path"])}})
+	return &c, fk
+}
+
+// TestPhoneEditPhoto: a card that isn't mirrored sends its Edit to the
+// private chat as its diff's picture, with Allow once, Deny and Allow
+// every; a press answers it and its caption says so.
+func TestPhoneEditPhoto(t *testing.T) {
+	h := newHarness(t)
+	f := remoteOn(t, h, "full")
+	file := filepath.Join(t.TempDir(), "main.go")
+	os.WriteFile(file, []byte("package main\n\nfunc main() {}\n"), 0o600)
+	c, fk := phoneEdit(h, "Edit", map[string]any{"file_path": file, "old_string": "func main() {}", "new_string": "func main() { run() }"})
+	h.pumpUntil("the picture", func() bool { return f.Last("sendPhoto") != nil })
+	p := f.Last("sendPhoto")
+	if cp := fmt.Sprint(p["caption"]); fmt.Sprint(p["chat_id"]) != "42" || !strings.Contains(cp, h.u.b.Card(c.ID).Key()) || !strings.Contains(cp, "Wants to edit") || !strings.Contains(cp, "+func main() { run() }") {
+		t.Fatalf("photo %v", p)
+	}
+	button(t, p, "Deny")
+	button(t, p, "Allow every Edit")
+	h.u.phoneUpdate(tgbot.Update{Callback: &tgbot.Callback{ID: "cb", Data: button(t, p, "Allow once"), From: tgbot.User{ID: 42},
+		Message: &tgbot.Message{ID: 7, Chat: tgbot.Chat{ID: 42, Type: "private"}, Caption: "Wants to edit", Photo: []tgbot.File{{ID: "x"}}}}})
+	h.pumpUntil("the caption", func() bool { return f.Last("editMessageCaption") != nil })
+	if len(fk.replies) != 1 || !strings.HasPrefix(fk.replies[0], "r1 allow") || !strings.Contains(fmt.Sprint(f.Last("editMessageCaption")["caption"]), "→ Allowed") {
+		t.Fatalf("replies %v, caption %v", fk.replies, f.Last("editMessageCaption"))
+	}
+	f.Fail("sendPhoto", "Bad Request: no")
+	phoneEdit(h, "Edit", map[string]any{"file_path": file, "old_string": "package main", "new_string": "package app"})
+	h.pumpUntil("toast", func() bool { return strings.Contains(h.u.toast, "Phone: ") })
+}
+
+// TestPhoneEditMasked: an edit with something to mask goes as text.
+func TestPhoneEditMasked(t *testing.T) {
+	h := newHarness(t)
+	f := remoteOn(t, h, "full")
+	phoneEdit(h, "Write", map[string]any{"file_path": filepath.Join(t.TempDir(), ".env"), "content": "TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789\n"})
+	h.pumpUntil("the text", func() bool { return strings.Contains(said(f), "Wants to run") })
+	if f.Last("sendPhoto") != nil {
+		t.Fatal("a picture of a secret")
+	}
+}
+
+// TestPhoneEditLong: a diff the caption can't hold follows the picture as
+// a .diff document.
+func TestPhoneEditLong(t *testing.T) {
+	h := newHarness(t)
+	f := remoteOn(t, h, "full")
+	phoneEdit(h, "Write", map[string]any{"file_path": filepath.Join(t.TempDir(), "notes.txt"), "content": strings.Repeat("a line of notes\n", 200)})
+	h.pumpUntil("the document", func() bool { return f.Last("sendDocument") != nil })
+	if f.Last("sendDocument")["file_name"] != "notes.txt.diff" || f.Last("sendPhoto") == nil {
+		t.Fatalf("document %v", f.Last("sendDocument"))
 	}
 }
 

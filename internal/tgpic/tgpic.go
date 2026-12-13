@@ -151,7 +151,8 @@ func (f *face) wrap(s string, w float64, n int) []string {
 // pic is a picture being laid out (img nil: only measured) or drawn; x, y
 // and sizes are in dp.
 type pic struct {
-	img *image.RGBA
+	img  *image.RGBA
+	said []string // the texts drawn, in order: what tests read
 }
 
 // render lays out f once to measure its height, then draws it on a
@@ -194,6 +195,7 @@ func (p *pic) rect(x0, y0, x1, y1, r float64, c color.NRGBA) {
 // text draws s (redacted) with f, its baseline at y; the width it took.
 func (p *pic) text(f *face, s string, x, y float64, c color.NRGBA) float64 {
 	s = tgfmt.Redact(s)
+	p.said = append(p.said, s)
 	if p.img != nil {
 		d := font.Drawer{Dst: p.img, Src: image.NewUniform(c), Dot: fixed.Point26_6{X: fixed.Int26_6(x * px * 64), Y: fixed.Int26_6(y * px * 64)}}
 		for _, r := range s {

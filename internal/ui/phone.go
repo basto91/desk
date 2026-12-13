@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -200,7 +201,11 @@ func (u *ui) phoneUpdate(up tgbot.Update) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			bot.Answer(ctx, cb.ID, said)
-			bot.Edit(ctx, chat, msg, m.Text+"\n\n→ "+said)
+			if len(m.Photo) > 0 { // a diff's picture (phonePic): its caption says it
+				bot.Caption(ctx, msg, tgbot.Out{Chat: chat, Text: m.Caption + "\n\n→ " + said})
+			} else {
+				bot.Edit(ctx, chat, msg, m.Text+"\n\n→ "+said)
+			}
 		}()
 		return
 	}
@@ -265,6 +270,12 @@ func (u *ui) phoneTell(c *kanban.Card, what string) {
 	}
 	text := c.Key() + " · " + what + "\n" + c.Title
 	var rows [][]tgbot.Button
+	if a := u.asks[c.ID]; a != nil && len(a.r.Questions) == 0 {
+		if p := editPic(a, "<b>"+html.EscapeString(c.Key())+"</b> · "+html.EscapeString(what)+"\n"+html.EscapeString(tgfmt.Redact(c.Title))+"\n\n"); p != nil {
+			u.phonePic(u.gtThread("inbox"), p, u.askRows(c, a), c.ID)
+			return
+		}
+	}
 	if a := u.asks[c.ID]; a != nil {
 		switch {
 		case len(a.r.Questions) == 0:

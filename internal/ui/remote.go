@@ -213,7 +213,11 @@ type rmJob struct {
 	said    string
 	failure string
 
-	askFile  []byte     // the request goes as this photo or document (askKind), its Out.HTML the caption
+	// askFile makes the photo or document (askKind) the request goes as,
+	// its Out.HTML the caption; rmRun calls it, off the UI goroutine (a
+	// diff's picture is drawn there).
+	askFile func() []byte
+
 	askKind  string     // "photo", "document" or ""
 	askName  string     // the document's file name
 	askCmd   string     // the infra approval's command, pane and the pane's last command
@@ -602,10 +606,7 @@ func (u *ui) rmAsk(c *kanban.Card, a *askState) *tgbot.Out {
 			lang = "sh"
 		}
 		o.Markdown = "### 🔐 Wants to run\n\n" + tgfmt.Fence(lang, tgfmt.Redact(a.r.Line))
-		allow, deny := u.phoneButton("Allow once", phoneAsk{c.ID, a.r.ID, true, -1, false}), u.phoneButton("Deny", phoneAsk{c.ID, a.r.ID, false, -1, false})
-		allow.Style, deny.Style = "success", "danger"
-		every := u.phoneButton("Allow every "+cmp.Or(a.r.Tool, "use"), phoneAsk{c.ID, a.r.ID, true, -1, true})
-		o.Rows = [][]tgbot.Button{{allow, deny}, {every}}
+		o.Rows = u.askRows(c, a)
 		return o
 	}
 	o.Markdown = "### ❓ A question\n\n" + tgfmt.Redact(interviewText(a.r.Questions))
@@ -616,6 +617,15 @@ func (u *ui) rmAsk(c *kanban.Card, a *askState) *tgbot.Out {
 	}
 	o.Markdown += "\n\n_Or write your answer here._"
 	return o
+}
+
+// askRows are card c's permission request a's buttons: Allow once, Deny,
+// Allow every <tool>.
+func (u *ui) askRows(c *kanban.Card, a *askState) [][]tgbot.Button {
+	allow, deny := u.phoneButton("Allow once", phoneAsk{c.ID, a.r.ID, true, -1, false}), u.phoneButton("Deny", phoneAsk{c.ID, a.r.ID, false, -1, false})
+	allow.Style, deny.Style = "success", "danger"
+	every := u.phoneButton("Allow every "+cmp.Or(a.r.Tool, "use"), phoneAsk{c.ID, a.r.ID, true, -1, true})
+	return [][]tgbot.Button{{allow, deny}, {every}}
 }
 
 // rmRun sends job j, keeping in j.t what went; it stops at a failure.
@@ -707,7 +717,7 @@ func rmRun(ctx context.Context, bot *tgbot.Bot, j *rmJob) {
 		var msg int64
 		var err error
 		if j.askFile != nil {
-			msg, err = bot.Media(ctx, o, j.askKind, j.askName, j.askFile)
+			msg, err = bot.Media(ctx, o, j.askKind, j.askName, j.askFile())
 		} else {
 			msg, err = bot.Post(ctx, o)
 		}

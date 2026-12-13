@@ -105,15 +105,18 @@ func TestBoard(t *testing.T) {
 // picture stops at maxH however much is asked.
 func TestLimits(t *testing.T) {
 	long := strings.Repeat("a very long title that goes on ", 12)
-	var secs []Section
-	for range 12 {
-		var cs []Card
-		for range 10 {
-			cs = append(cs, Card{Key: "DESK-1", Title: long + "🙂", Org: long, Status: "Working", Labels: []Label{{long, rgb(0xff0000)}}})
+	secs := func(n int) []Section {
+		var out []Section
+		for i := range n {
+			var cs []Card
+			for range 10 {
+				cs = append(cs, Card{Key: "DESK-1", Title: long + "🙂", Org: long, Status: "Working", Labels: []Label{{long, rgb(0xff0000)}}})
+			}
+			out = append(out, Section{Title: fmt.Sprint("Column ", i), Count: 10, Cards: cs})
 		}
-		secs = append(secs, Section{Title: long, Count: 10, Cards: cs})
+		return out
 	}
-	if s := decode(t, Board{Title: long, Sub: long, Sections: secs}.Draw(), "board-long.png").Bounds().Dy(); s < (maxH-300)*px {
+	if s := decode(t, Board{Title: long, Sub: long, Of: "column", Sections: secs(40)}.Draw(), "board-long.png").Bounds().Dy(); s < (maxH-300)*px {
 		t.Fatalf("board %d px", s)
 	}
 	var rows []Day
@@ -129,6 +132,40 @@ func TestLimits(t *testing.T) {
 	}
 	if f.pick('\U0010FFFD') != f.faces[0] {
 		t.Fatal("a glyph none has: not the first face")
+	}
+}
+
+// said lays b out as Draw picks and is what it draws, joined.
+func said(b Board) string {
+	p := &pic{}
+	b.layout(p, b.fit())
+	return strings.Join(p.said, "\n")
+}
+
+// TestBoardFits: a board too tall draws fewer cards a section before it
+// leaves sections out; those left out are counted at the bottom.
+func TestBoardFits(t *testing.T) {
+	sec := func(n int) []Section {
+		var out []Section
+		for i := range n {
+			var cs []Card
+			for k := range 10 {
+				cs = append(cs, Card{Key: fmt.Sprint("DESK-", i*10+k), Title: "A card"})
+			}
+			out = append(out, Section{Title: fmt.Sprint("Column ", i), Count: 10, Cards: cs})
+		}
+		return out
+	}
+	s := said(Board{Of: "column", Sections: sec(6)}) // 60 cards don't fit, 6 sections of fewer do
+	if !strings.Contains(s, "Column 5") || strings.Contains(s, "see the text below") || !strings.Contains(s, "more") {
+		t.Fatalf("shrunk: %s", s)
+	}
+	s = said(Board{Of: "column", Sections: sec(60)})
+	if !strings.Contains(s, "Column 0") || strings.Contains(s, "Column 59") || !strings.Contains(s, "more columns,") || !strings.Contains(s, "cards — see the text below") {
+		t.Fatalf("cut: %s", s[max(0, len(s)-300):])
+	}
+	if plural(1, "card") != "card" || plural(2, "card") != "cards" {
+		t.Fatal("plural")
 	}
 }
 
