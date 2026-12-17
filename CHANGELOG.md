@@ -10,6 +10,8 @@ day). A release's section here is its notes on GitHub. The format follows
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
+- A card's worktree is made where its folder is when that folder is reached through a symlink
+  (on macOS every folder under `/var`): the card no longer points at a path that doesn't exist.
 
 ## [2026.12.08] - 2026-12-08
 
