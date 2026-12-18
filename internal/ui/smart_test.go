@@ -60,3 +60,26 @@ func TestSmartTitle(t *testing.T) {
 		t.Fatal("smartVal/smartVals")
 	}
 }
+
+// TestLinkFields: the links field splits at spaces, new lines and commas,
+// but a URL's own commas (a Grafana link's JSON) stay in it.
+func TestLinkFields(t *testing.T) {
+	grafana := `https://grafana.example.com/explore?left=%7B%22queries%22:%5B%7B%22refId%22:%22A%22,%22expr%22:%22up%22%7D%5D,%22range%22:%7B%7D%7D`
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"ABC-1, ABC-2\nhttps://a.example.com", []string{"ABC-1", "ABC-2", "https://a.example.com"}},
+		{"ABC-1,ABC-2,", []string{"ABC-1", "ABC-2"}},
+		{grafana, []string{grafana}},
+		{grafana + ",ABC-3", []string{grafana, "ABC-3"}},
+		{"https://a.example.com,https://b.example.com", []string{"https://a.example.com", "https://b.example.com"}},
+		{"https://a.example.com x,y", []string{"https://a.example.com", "x", "y"}},
+		{"notalink,more", []string{"notalink", "more"}},
+	} {
+		if got := linkFields(c.in); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("linkFields(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

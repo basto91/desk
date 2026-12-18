@@ -179,6 +179,27 @@ func (u *ui) smartApply(s *sheet) {
 	}
 }
 
+// linkFields splits the links field at spaces, new lines and commas, but a
+// comma inside a URL stays (Grafana's and Kibana's carry JSON in the query):
+// a part joins the URL before it unless it starts a link of its own.
+func linkFields(text string) []string {
+	var out []string
+	for _, w := range strings.Fields(text) {
+		start := len(out)
+		for p := range strings.SplitSeq(w, ",") {
+			n := len(out)
+			switch {
+			case p == "":
+			case n > start && strings.Contains(out[n-1], "://") && !strings.Contains(p, "://") && !ticketKey.MatchString(p):
+				out[n-1] += "," + p
+			default:
+				out = append(out, p)
+			}
+		}
+	}
+	return out
+}
+
 // commit creates the card, or saves it. A new card's request fills its
 // fields (smartApply) unless Claude already did (Improve).
 func (u *ui) commit() {
@@ -212,7 +233,7 @@ func (u *ui) commit() {
 	cfg := u.orgConfig(org)
 	old := u.b.Card(s.id) // nil for a new card
 	var ls []kanban.Link
-	for _, raw := range strings.FieldsFunc(s.links.Text(), func(r rune) bool { return r == '\n' || r == ',' || r == ' ' }) {
+	for _, raw := range linkFields(s.links.Text()) {
 		l, ok := links.Parse(raw, cfg)
 		if !ok {
 			u.showToast("Not a link: "+raw+" (a URL, or a Jira or Linear key of a project or team in desk.toml)", true)
