@@ -228,8 +228,11 @@ func TestCheckGitLabStates(t *testing.T) {
 	if _, _, err := check(ctx, kanban.Link{URL: srv.URL + "/grp/app/-/merge_requests/5", Kind: KindGitLabMR}, cfg); err == nil {
 		t.Error("a missing MR: no error")
 	}
-	if _, _, err := check(ctx, kanban.Link{URL: srv.URL + "/grp/app/merge_requests/1", Kind: KindGitLabMR}, cfg); err == nil || !strings.Contains(err.Error(), "not a GitLab project URL") {
-		t.Errorf("no /-/: %v", err)
+	if state, _, err := check(ctx, kanban.Link{URL: srv.URL + "/grp/app/merge_requests/1", Kind: KindGitLabMR}, cfg); state != "closed" || err != nil {
+		t.Errorf("no /-/, an older GitLab's URL: %q %v", state, err)
+	}
+	if _, _, err := check(ctx, kanban.Link{URL: srv.URL + "/app/merge_requests/1", Kind: KindGitLabMR}, cfg); err == nil || !strings.Contains(err.Error(), "not a GitLab project URL") {
+		t.Errorf("no project: %v", err)
 	}
 	bad := orgs.Config{GitLab: []orgs.GitLab{{URL: srv.URL, Secret: badSecret}}}
 	if _, _, err := check(ctx, kanban.Link{URL: srv.URL + "/grp/app/-/merge_requests/1", Kind: KindGitLabMR}, bad); err == nil {
@@ -284,16 +287,17 @@ func TestGitLabAccount(t *testing.T) {
 		"another host": {URL: "https://gitlab.example.com", Secret: badSecret},
 	} {
 		var na *NoAccountError
-		if _, _, err := gitlabProject(ctx, u, p, orgs.Config{GitLab: []orgs.GitLab{g}}); !errors.As(err, &na) {
+		if _, err := gitlabProject(ctx, u, p, orgs.Config{GitLab: []orgs.GitLab{g}}); !errors.As(err, &na) {
 			t.Errorf("%s: its account taken: %v", name, err)
 		}
 	}
-	_, a, err := gitlabProject(ctx, u, p, orgs.Config{GitLab: []orgs.GitLab{{URL: "https://git.example.com", Secret: tokT}}})
+	glVersions.Store("https://git.example.com", false) // no probe over the network
+	g, err := gitlabProject(ctx, u, p, orgs.Config{GitLab: []orgs.GitLab{{URL: "https://git.example.com", Secret: tokT}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, _ := http.NewRequest("GET", "https://example.com", nil)
-	a(r)
+	g.a(r)
 	if got := r.Header.Get("PRIVATE-TOKEN"); got != "t" {
 		t.Errorf("the account's token: %q", got)
 	}

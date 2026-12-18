@@ -6,6 +6,13 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Older GitLab servers.** A GitLab older than 9.0, whose API is only v3, works as a newer one:
+  desk sees it has no `/api/v4` and speaks v3, with nothing to set. Its links without `/-/` are
+  read, and its merge requests, issues, CI (builds), assigned issues and Open request work, except
+  review comments on lines and squash merges, which v3 doesn't have.
+
 ### Fixed
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of

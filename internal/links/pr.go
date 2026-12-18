@@ -1,6 +1,7 @@
 package links
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/url"
@@ -20,18 +21,19 @@ func OpenPR(ctx context.Context, cfg orgs.Config, remote, head, base, title, bod
 	}
 	var web string
 	if gitlabHost(cfg, u.Hostname()) {
-		api, a, err := gitlabProject(ctx, u, append(p, "-"), cfg)
+		g, err := gitlabProject(ctx, u, append(p, "-"), cfg)
 		if err != nil {
 			return kanban.Link{}, err
 		}
 		var made struct {
+			IID int64
 			URL string `json:"web_url"`
 		}
 		in := map[string]any{"source_branch": head, "target_branch": base, "title": title, "description": body, "remove_source_branch": true}
-		if err := doJSON(ctx, "POST", api+"/merge_requests", a, in, &made); err != nil {
+		if err := doJSON(ctx, "POST", g.api+"/merge_requests", g.a, in, &made); err != nil {
 			return kanban.Link{}, err
 		}
-		web = made.URL
+		web = cmp.Or(made.URL, fmt.Sprintf("%s/merge_requests/%d", g.web, made.IID)) // an older v3 gives no web_url
 	} else {
 		repo, a, err := githubRepo(ctx, u, p, cfg)
 		if err != nil {

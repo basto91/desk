@@ -211,6 +211,8 @@ Linear issues, and bare keys like `ENG-12`, over Linear's GraphQL API.
 | `groups` | list of strings | every group | The groups this account answers for. |
 | token keys | | | See [Tokens](#tokens). |
 
+A server older than GitLab 9.0 (API v3 only) needs nothing more: desk finds which API it speaks. See [Accounts](/orgs/accounts/).
+
 ## [[nagios]]
 
 A Nagios whose problems show in the organization's **Alerts** view. desk reads Nagios Core's `statusjson.cgi` (which XI serves too), and a Nagios 3's `status.cgi` pages when there's no JSON.

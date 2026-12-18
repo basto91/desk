@@ -127,6 +127,12 @@ groups = ["globex"]
 token_env = "GITLAB_TOKEN"
 ```
 
+A server older than GitLab 9.0, whose API is only v3, works too, with nothing to set: desk sees
+that it has no `/api/v4` and speaks v3 to it. Its links, without the `/-/` newer GitLabs put in
+them, are read as merge requests, issues and commits. What v3 can't do, desk doesn't: review
+comments on lines (say them in the review's text) and squash merges. Its issues assigned to you
+come from the account's `groups`, or, without groups, from the first 100 projects you're in.
+
 </TabItem>
 <TabItem label="Nagios">
 

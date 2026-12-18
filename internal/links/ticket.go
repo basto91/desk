@@ -313,11 +313,10 @@ type issue struct {
 
 // openIssue reads GitHub or GitLab issue l through the organization's account.
 func openIssue(ctx context.Context, l kanban.Link, cfg orgs.Config) (issue, error) {
-	u, err := url.Parse(l.URL)
+	u, p, err := split(l)
 	if err != nil {
 		return issue{}, err
 	}
-	p := strings.Split(strings.Trim(u.Path, "/"), "/")
 	if l.Kind == KindGitHubIssue {
 		repo, a, err := githubRepo(ctx, u, p, cfg)
 		if err != nil {
@@ -339,22 +338,30 @@ func openIssue(ctx context.Context, l kanban.Link, cfg orgs.Config) (issue, erro
 		}
 		return is, err
 	}
-	project, a, err := gitlabProject(ctx, u, p, cfg)
+	g, err := gitlabProject(ctx, u, p, cfg)
 	if err != nil {
 		return issue{}, err
 	}
-	is := issue{api: project + "/issues/" + p[slices.Index(p, "issues")+1], a: a}
+	at, err := g.issue(ctx, p[slices.Index(p, "issues")+1])
+	if err != nil {
+		return issue{}, err
+	}
+	is := issue{api: at, a: g.a}
 	var v struct {
 		State, Title, Description string
 		Labels                    []string
 		Assignees                 []struct{ Username string }
+		Assignee                  *struct{ Username string } // API v3's one
 	}
-	err = getJSON(ctx, is.api, a, &v)
+	err = getJSON(ctx, is.api, g.a, &v)
 	is.state, is.title, is.body, is.tags = v.State, v.Title, v.Description, v.Labels
 	for _, x := range v.Assignees {
 		is.who = append(is.who, x.Username)
 	}
-	if is.state == "opened" {
+	if len(is.who) == 0 && v.Assignee != nil {
+		is.who = []string{v.Assignee.Username}
+	}
+	if is.state == "opened" || is.state == "reopened" { // reopened: API v3's
 		is.state = "open"
 	}
 	return is, err

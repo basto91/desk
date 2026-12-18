@@ -15,7 +15,8 @@ The links of every card that isn't in Done (cards in Review included):
 - **GitHub** pull requests and commits: the GitHub Actions workflow runs of the PR's head commit,
   or of the commit, with their jobs.
 - **GitLab** merge requests and commits: the latest pipeline of the MR, or of the commit, with its
-  jobs (named *stage · job*).
+  jobs (named *stage · job*). On a GitLab older than 9.0 (API v3), the builds of the MR's head
+  commit, or of the commit, in their latest pipeline.
 
 <figure class="cut">
 

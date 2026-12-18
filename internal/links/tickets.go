@@ -137,6 +137,9 @@ func gitlabAssigned(ctx context.Context, g orgs.GitLab, cfg orgs.Config) ([]Tick
 		References struct{ Full string }
 	}
 	base := strings.TrimRight(cmp.Or(g.URL, "https://gitlab.com"), "/")
+	if glV3(ctx, base, a) {
+		return gitlabAssignedV3(ctx, base, g, a)
+	}
 	if err := getJSON(ctx, base+"/api/v4/issues?scope=assigned_to_me&state=opened&per_page=100", a, &v); err != nil {
 		return nil, err
 	}
@@ -147,6 +150,50 @@ func gitlabAssigned(ctx context.Context, g orgs.GitLab, cfg orgs.Config) ([]Tick
 			continue
 		}
 		out = append(out, Ticket{project, fmt.Sprint("#", i.IID), i.Title, "open", i.WebURL})
+	}
+	return out, nil
+}
+
+// gitlabAssignedV3 is gitlabAssigned on a GitLab of API v3, whose /issues
+// are only the user's own: the open issues of the account's groups, else of
+// the projects the user is a member of (v3's /projects), that are assigned
+// to the user. ponytail: the first 100 projects and 100 issues of each, a
+// call per project each poll; page, or ask for groups, when that's short.
+func gitlabAssignedV3(ctx context.Context, base string, g orgs.GitLab, a func(*http.Request)) ([]Ticket, error) {
+	api := base + "/api/v3"
+	var me struct{ ID int64 }
+	if err := getJSON(ctx, api+"/user", a, &me); err != nil {
+		return nil, err
+	}
+	var at []string
+	for _, gr := range g.Groups {
+		at = append(at, api+"/groups/"+url.PathEscape(gr)+"/issues?state=opened&per_page=100")
+	}
+	if len(g.Groups) == 0 {
+		var ps []struct{ ID int64 }
+		if err := getJSON(ctx, api+"/projects?per_page=100", a, &ps); err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			at = append(at, fmt.Sprintf("%s/projects/%d/issues?state=opened&per_page=100", api, p.ID))
+		}
+	}
+	var out []Ticket
+	for _, u := range at {
+		var v []struct {
+			IID      int `json:"iid"`
+			Title    string
+			WebURL   string `json:"web_url"`
+			Assignee *struct{ ID int64 }
+		}
+		if err := getJSON(ctx, u, a, &v); err != nil {
+			return nil, err
+		}
+		for _, i := range v {
+			if i.Assignee != nil && i.Assignee.ID == me.ID {
+				out = append(out, Ticket{glWeb(i.WebURL), fmt.Sprint("#", i.IID), i.Title, "open", i.WebURL})
+			}
+		}
 	}
 	return out, nil
 }

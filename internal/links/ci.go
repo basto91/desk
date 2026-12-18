@@ -1,6 +1,7 @@
 package links
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -74,9 +75,12 @@ func JobLog(ctx context.Context, l kanban.Link, cfg orgs.Config, id int64, max i
 			at = fmt.Sprintf("%s/actions/jobs/%d/logs", repo, id)
 		}
 	case KindGitLabMR, KindGitLabCommit:
-		var project string
-		if project, a, err = gitlabProject(ctx, u, p, cfg); err == nil {
-			at = fmt.Sprintf("%s/jobs/%d/trace", project, id)
+		var g glProject
+		if g, err = gitlabProject(ctx, u, p, cfg); err == nil {
+			a, at = g.a, fmt.Sprintf("%s/jobs/%d/trace", g.api, id)
+			if g.v3 {
+				at = fmt.Sprintf("%s/builds/%d/trace", g.api, id)
+			}
 		}
 	default:
 		err = fmt.Errorf("%s has no CI desk reads", l.Ref)
@@ -126,7 +130,11 @@ func split(l kanban.Link) (*url.URL, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	return u, strings.Split(strings.Trim(u.Path, "/"), "/"), nil
+	p := strings.Split(strings.Trim(u.Path, "/"), "/")
+	if isGitLab(l.Kind) {
+		p = glDash(p)
+	}
+	return u, p, nil
 }
 
 func githubCI(ctx context.Context, l kanban.Link, u *url.URL, p []string, cfg orgs.Config) ([]Run, error) {
@@ -195,15 +203,18 @@ func githubStatus(status, conclusion string) string {
 }
 
 func gitlabCI(ctx context.Context, l kanban.Link, u *url.URL, p []string, cfg orgs.Config) ([]Run, error) {
-	project, a, err := gitlabProject(ctx, u, p, cfg)
+	g, err := gitlabProject(ctx, u, p, cfg)
 	if err != nil {
 		return nil, err
 	}
+	if g.v3 {
+		return gitlabBuilds(ctx, l, p, g)
+	}
 	var at string
 	if l.Kind == KindGitLabMR {
-		at = project + "/merge_requests/" + p[slices.Index(p, "merge_requests")+1] + "/pipelines?per_page=1"
+		at = g.api + "/merge_requests/" + p[slices.Index(p, "merge_requests")+1] + "/pipelines?per_page=1"
 	} else {
-		at = project + "/pipelines?per_page=1&sha=" + p[slices.Index(p, "commit")+1]
+		at = g.api + "/pipelines?per_page=1&sha=" + p[slices.Index(p, "commit")+1]
 	}
 	var ps []struct {
 		ID     int64
@@ -211,7 +222,7 @@ func gitlabCI(ctx context.Context, l kanban.Link, u *url.URL, p []string, cfg or
 		Ref    string
 		URL    string `json:"web_url"`
 	}
-	if err := getJSON(ctx, at, a, &ps); err != nil {
+	if err := getJSON(ctx, at, g.a, &ps); err != nil {
 		return nil, err
 	}
 	var runs []Run
@@ -221,7 +232,7 @@ func gitlabCI(ctx context.Context, l kanban.Link, u *url.URL, p []string, cfg or
 			Name, Stage, Status string
 			URL                 string `json:"web_url"`
 		}
-		if err := getJSON(ctx, fmt.Sprintf("%s/pipelines/%d/jobs?per_page=100&include_retried=false", project, pl.ID), a, &js); err != nil {
+		if err := getJSON(ctx, fmt.Sprintf("%s/pipelines/%d/jobs?per_page=100&include_retried=false", g.api, pl.ID), g.a, &js); err != nil {
 			return nil, err
 		}
 		run := Run{ID: pl.ID, Name: fmt.Sprintf("pipeline #%d", pl.ID), Status: gitlabStatus(pl.Status), URL: pl.URL}
@@ -232,6 +243,66 @@ func gitlabCI(ctx context.Context, l kanban.Link, u *url.URL, p []string, cfg or
 		runs = append(runs, run)
 	}
 	return runs, nil
+}
+
+// glBuild is a build as GitLab's API v3 lists it.
+type glBuild struct {
+	ID                  int64
+	Name, Stage, Status string
+	Pipeline            struct {
+		ID     int64
+		Status string
+	}
+}
+
+// gitlabBuilds is gitlabCI on a GitLab of API v3, which lists no pipeline
+// by commit nor a merge request's: the builds of the commit (a merge
+// request's head) in its latest pipeline, a retried build's last run only.
+// ponytail: a GitLab before 8.8 has no pipelines, so its builds come as
+// "pipeline #0"; name the run by its commit if one that old turns up.
+func gitlabBuilds(ctx context.Context, l kanban.Link, p []string, g glProject) ([]Run, error) {
+	var sha string
+	if l.Kind == KindGitLabMR {
+		at, err := g.mr(ctx, p[slices.Index(p, "merge_requests")+1])
+		if err != nil {
+			return nil, err
+		}
+		var mr struct{ SHA string }
+		if err := getJSON(ctx, at, g.a, &mr); err != nil {
+			return nil, err
+		}
+		sha = mr.SHA
+	} else {
+		sha = p[slices.Index(p, "commit")+1]
+	}
+	var bs []glBuild
+	if err := getJSON(ctx, g.api+"/repository/commits/"+url.PathEscape(sha)+"/builds?per_page=100", g.a, &bs); err != nil {
+		return nil, err
+	}
+	if len(bs) == 0 {
+		return nil, nil
+	}
+	slices.SortFunc(bs, func(a, b glBuild) int {
+		return cmp.Compare(a.ID, b.ID) // oldest first: stage order, a retry after what it retried
+	})
+	last := slices.MaxFunc(bs, func(a, b glBuild) int {
+		return cmp.Compare(a.Pipeline.ID, b.Pipeline.ID)
+	}).Pipeline
+	run := Run{ID: last.ID, Name: fmt.Sprintf("pipeline #%d", last.ID), Status: gitlabStatus(last.Status), URL: fmt.Sprintf("%s/pipelines/%d", g.web, last.ID)}
+	at := map[string]int{}
+	for _, b := range bs {
+		if b.Pipeline.ID != last.ID {
+			continue
+		}
+		j := Job{ID: b.ID, Name: b.Name, Stage: b.Stage, Status: gitlabStatus(b.Status), URL: fmt.Sprintf("%s/builds/%d", g.web, b.ID)}
+		if i, ok := at[b.Name]; ok {
+			run.Jobs[i] = j
+			continue
+		}
+		at[b.Name] = len(run.Jobs)
+		run.Jobs = append(run.Jobs, j)
+	}
+	return []Run{run}, nil
 }
 
 func gitlabStatus(s string) string {
@@ -250,9 +321,9 @@ func gitlabStatus(s string) string {
 	return CIPending // created, waiting_for_resource, preparing, pending, scheduled
 }
 
-// gitlabProject is the API URL of u's project (the path before "-") and
-// the auth of the account that answers for it.
-func gitlabProject(ctx context.Context, u *url.URL, p []string, cfg orgs.Config) (string, func(*http.Request), error) {
+// gitlabProject is u's project (the path before "-") as the API of its
+// GitLab speaks to it, with the auth of the account that answers for it.
+func gitlabProject(ctx context.Context, u *url.URL, p []string, cfg orgs.Config) (glProject, error) {
 	var g orgs.GitLab
 	for _, c := range cfg.GitLab {
 		cu, _ := url.Parse(c.URL)
@@ -265,15 +336,22 @@ func gitlabProject(ctx context.Context, u *url.URL, p []string, cfg orgs.Config)
 	}
 	tok, err := secret(ctx, cfg, g.Secret)
 	if err != nil {
-		return "", nil, err
+		return glProject{}, err
 	}
 	if tok == "" {
-		return "", nil, &NoAccountError{"GitLab", p[0]}
+		return glProject{}, &NoAccountError{"GitLab", p[0]}
 	}
 	a := func(r *http.Request) { r.Header.Set("PRIVATE-TOKEN", tok) }
 	dash := slices.Index(p, "-")
 	if dash < 1 {
-		return "", nil, fmt.Errorf("%s is not a GitLab project URL", u)
+		return glProject{}, fmt.Errorf("%s is not a GitLab project URL", u)
 	}
-	return fmt.Sprintf("%s://%s/api/v4/projects/%s", u.Scheme, u.Host, url.PathEscape(strings.Join(p[:dash], "/"))), a, nil
+	base := u.Scheme + "://" + u.Host
+	path := strings.Join(p[:dash], "/")
+	v3 := glV3(ctx, base, a)
+	api := base + "/api/v4/projects/"
+	if v3 {
+		api = base + "/api/v3/projects/"
+	}
+	return glProject{api: api + url.PathEscape(path), web: base + "/" + path, a: a, v3: v3}, nil
 }

@@ -63,6 +63,9 @@ func Parse(s string, cfg orgs.Config) (kanban.Link, bool) {
 	l := kanban.Link{URL: s, Kind: KindURL, Ref: strings.TrimPrefix(u.Host, "www.") + strings.TrimSuffix(u.Path, "/")}
 	p := strings.Split(strings.Trim(u.Path, "/"), "/")
 	host := u.Hostname()
+	if !isGitHub(cfg, host) && gitlabHost(cfg, host) {
+		p = glDash(p) // an older GitLab's URL, without "-"
+	}
 	_, lkey := linearWorkspace(host, p)
 	switch {
 	case isGitHub(cfg, host) && len(p) >= 4 && p[2] == "pull":
@@ -163,11 +166,10 @@ func Check(ctx context.Context, l kanban.Link, cfg orgs.Config) (state, tone str
 }
 
 func check(ctx context.Context, l kanban.Link, cfg orgs.Config) (state, tone string, err error) {
-	u, err := url.Parse(l.URL)
+	u, p, err := split(l)
 	if err != nil {
 		return "", "", err
 	}
-	p := strings.Split(strings.Trim(u.Path, "/"), "/")
 	switch l.Kind {
 	case KindGitHubPR, KindGitHubIssue:
 		return checkGitHub(ctx, l, u, p, cfg)

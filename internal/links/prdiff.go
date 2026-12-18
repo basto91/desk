@@ -75,6 +75,22 @@ func (pr pullReq) files(ctx context.Context) ([]prFile, error) {
 	var out []prFile
 	for page := 1; page <= 30; page++ { // ponytail: 3000 files at most; past that a review by line is moot
 		var got int
+		if pr.v3 { // all in one: API v3 has no diffs list
+			var v struct {
+				Changes []struct {
+					Old  string `json:"old_path"`
+					New  string `json:"new_path"`
+					Diff string
+				}
+			}
+			if err := getJSON(ctx, pr.api+"/changes", pr.a, &v); err != nil {
+				return nil, err
+			}
+			for _, f := range v.Changes {
+				out = append(out, prFile{f.Old, f.New, f.Diff})
+			}
+			return out, nil
+		}
 		if pr.gitlab {
 			var v []struct {
 				Old  string `json:"old_path"`

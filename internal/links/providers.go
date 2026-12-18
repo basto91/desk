@@ -253,14 +253,19 @@ func checkBitbucket(ctx context.Context, p []string, cfg orgs.Config) (string, s
 }
 
 func checkGitLab(ctx context.Context, u *url.URL, p []string, cfg orgs.Config) (string, string, error) {
-	project, a, err := gitlabProject(ctx, u, p, cfg)
+	g, err := gitlabProject(ctx, u, p, cfg)
 	if err != nil {
 		return "", "", err
 	}
-	base := project + "/merge_requests/" + p[slices.Index(p, "merge_requests")+1]
+	base, err := g.mr(ctx, p[slices.Index(p, "merge_requests")+1])
+	if err != nil {
+		return "", "", err
+	}
+	a := g.a
 	var v struct {
 		State string
 		Draft bool
+		WIP   bool `json:"work_in_progress"` // API v3's draft
 	}
 	if err := getJSON(ctx, base, a, &v); err != nil {
 		return "", "", err
@@ -270,7 +275,7 @@ func checkGitLab(ctx context.Context, u *url.URL, p []string, cfg orgs.Config) (
 		return "merged", ToneDone, nil
 	case v.State == "closed":
 		return "closed", ToneBad, nil
-	case v.Draft:
+	case v.Draft || v.WIP:
 		return "draft", ToneWait, nil
 	}
 	var ap struct{ Approved bool }

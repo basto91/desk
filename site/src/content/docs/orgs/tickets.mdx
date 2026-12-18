@@ -25,6 +25,8 @@ The header says how many: *3 tickets in 1 project*. The sidebar row counts them 
 - **GitHub**: the open issues (not pull requests) assigned to you in the repositories of each
   `[[github]]` account's owners, by repository.
 - **GitLab**: the open issues assigned to you in each `[[gitlab]]` account's groups, by project.
+  On a GitLab older than 9.0 (API v3), an account without groups reads the first 100 projects
+  you're in.
 
 Only accounts with a token are asked: see [Accounts](/orgs/accounts/). desk reads up to 100
 per account. The list refreshes with the links, every 3 minutes, and when you **Reload**.

@@ -1,10 +1,10 @@
 package links
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -24,21 +24,24 @@ type pullReq struct {
 	api, notes string
 	a          func(*http.Request)
 	gitlab     bool
+	v3         bool // a GitLab of API v3: no line comments, squash or diffs list
 }
 
 func openPR(ctx context.Context, l kanban.Link, cfg orgs.Config) (pullReq, error) {
-	u, err := url.Parse(l.URL)
+	u, p, err := split(l)
 	if err != nil {
 		return pullReq{}, err
 	}
-	p := strings.Split(strings.Trim(u.Path, "/"), "/")
 	if l.Kind == KindGitLabMR {
-		project, a, err := gitlabProject(ctx, u, p, cfg)
+		g, err := gitlabProject(ctx, u, p, cfg)
 		if err != nil {
 			return pullReq{}, err
 		}
-		api := project + "/merge_requests/" + p[slices.Index(p, "merge_requests")+1]
-		return pullReq{api: api, notes: api + "/notes", a: a, gitlab: true}, nil
+		api, err := g.mr(ctx, p[slices.Index(p, "merge_requests")+1])
+		if err != nil {
+			return pullReq{}, err
+		}
+		return pullReq{api: api, notes: api + "/notes", a: g.a, gitlab: true, v3: g.v3}, nil
 	}
 	if l.Kind != KindGitHubPR || len(p) < 4 {
 		return pullReq{}, fmt.Errorf("%s is no pull or merge request: a GitHub pull request or a GitLab merge request", l.URL)
@@ -66,13 +69,14 @@ func ReadPR(ctx context.Context, l kanban.Link, cfg orgs.Config) (string, error)
 			Source                    string `json:"source_branch"`
 			Target                    string `json:"target_branch"`
 			Status                    string `json:"detailed_merge_status"`
+			Old                       string `json:"merge_status"` // API v3's
 			Changes                   string `json:"changes_count"`
 			Author                    struct{ Username string }
 		}
 		if err := getJSON(ctx, pr.api, pr.a, &v); err != nil {
 			return "", err
 		}
-		title, author, head, base, body, merge, size = v.Title, v.Author.Username, v.Source, v.Target, v.Description, v.Status, v.Changes+" files"
+		title, author, head, base, body, merge, size = v.Title, v.Author.Username, v.Source, v.Target, v.Description, cmp.Or(v.Status, v.Old), cmp.Or(v.Changes, "?")+" files"
 	} else {
 		var v struct {
 			Title, Body          string
@@ -127,6 +131,9 @@ func Review(ctx context.Context, l kanban.Link, verdict, body string, notes []Li
 		}
 		return doJSON(ctx, "POST", pr.api+"/reviews", pr.a, in, nil)
 	}
+	if len(notes) > 0 && pr.v3 {
+		return fmt.Errorf("%s: this GitLab's API (v3) takes no comments on lines: say them in body", l.Ref)
+	}
 	if len(notes) > 0 { // the comments first: an approval stays off a review that didn't land
 		state := "reviewed"
 		if event == "REQUEST_CHANGES" {
@@ -163,12 +170,22 @@ func Merge(ctx context.Context, l kanban.Link, method string, cfg orgs.Config) (
 		if method == "rebase" {
 			return "", fmt.Errorf("GitLab merges or squashes here; rebase is its project's merge method")
 		}
+		in := map[string]any{"squash": method == "squash"}
+		if pr.v3 {
+			if method == "squash" {
+				return "", fmt.Errorf("this GitLab's API (v3) only merges, it doesn't squash")
+			}
+			in = map[string]any{}
+		}
 		var v struct {
 			State string
 			SHA   string `json:"merge_commit_sha"`
 		}
-		if err := doJSON(ctx, "PUT", pr.api+"/merge", pr.a, map[string]any{"squash": method == "squash"}, &v); err != nil {
+		if err := doJSON(ctx, "PUT", pr.api+"/merge", pr.a, in, &v); err != nil {
 			return "", err
+		}
+		if v.SHA == "" { // API v3 doesn't say it
+			return fmt.Sprintf("%s %s", l.Ref, v.State), nil
 		}
 		return fmt.Sprintf("%s %s (%s)", l.Ref, v.State, short(v.SHA)), nil
 	}

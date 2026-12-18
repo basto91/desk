@@ -16,11 +16,10 @@ import (
 // description, as text. Other kinds give "". ponytail: no GitLab MRs or
 // Bitbucket PRs; add them when a request leans on them.
 func Describe(ctx context.Context, l kanban.Link, cfg orgs.Config) (string, error) {
-	u, err := url.Parse(l.URL)
+	u, p, err := split(l)
 	if err != nil {
 		return "", err
 	}
-	p := strings.Split(strings.Trim(u.Path, "/"), "/")
 	switch l.Kind {
 	case KindJira:
 		j, ok := jiraFor(cfg, u.Hostname(), l.Ref)
