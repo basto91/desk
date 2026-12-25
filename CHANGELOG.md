@@ -6,6 +6,14 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Import Claude Code session.** A session started outside desk (a terminal, an IDE, another app
+  that runs Claude Code) goes on in desk: the palette's **Import Claude Code session** lists them,
+  newest first, and makes the one picked a card In progress with its conversation, resuming the
+  same session in its folder. A session in a git worktree kept outside the organizations goes to
+  the organization of its repository and works in that worktree, which archiving never removes.
+
 ### Fixed
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of

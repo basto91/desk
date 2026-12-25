@@ -98,12 +98,12 @@ func ChatPath(boardPath, id string) string {
 	return filepath.Join(filepath.Dir(boardPath), "chats", id+".jsonl")
 }
 
-// AppendChat adds m to the conversation file at path.
-func AppendChat(path string, m ChatMsg) error { return appendLine(path, m) }
+// AppendChat adds ms to the conversation file at path, in one write.
+func AppendChat(path string, ms ...ChatMsg) error { return appendLine(path, ms...) }
 
-// appendLine adds v as one JSON line to the file at path, 0600 in a 0700
-// folder.
-func appendLine(path string, v any) error {
+// appendLine adds each of vs as one JSON line to the file at path, 0600 in
+// a 0700 folder.
+func appendLine[T any](path string, vs ...T) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
@@ -112,8 +112,12 @@ func appendLine(path string, v any) error {
 		return err
 	}
 	defer f.Close()
-	data, _ := json.Marshal(v)
-	_, err = f.Write(append(data, '\n'))
+	var data []byte
+	for _, v := range vs {
+		line, _ := json.Marshal(v)
+		data = append(append(data, line...), '\n')
+	}
+	_, err = f.Write(data)
 	return err
 }
 

@@ -76,6 +76,7 @@ It runs on your own Claude profile with only desk's tools: it never edits files 
 | 🚢 **Review & ship** | Per org, each new card works on its own git branch and worktree. Its Review shows the branch's commits and every changed file as a diff, then pushes it, opens a GitHub PR or GitLab MR, or fast-forwards main and takes the card to Done. |
 | 📝 **Digest & time** | The sidebar's Digest writes your standup from the board (done, in review, blocked, in progress, by org) to copy, or to your phone each morning. **Time** shows where the hours went: your active time in desk beside your Claudes', per day, organization, card and label, and how long finished cards spent in each column. Each card's Claude's work time can be logged on its Jira or Linear ticket at Done. |
 | 💭 **Ad-hoc sessions** | **Ctrl+Shift+N** asks a Claude something in an organization without making a card; one click puts it on the board if it turns into work. |
+| 📥 **Import sessions** | A Claude Code session started in a terminal, an IDE or another app goes on in desk as a card, with its conversation, in its folder or worktree. |
 | ⚡ **Triggers** | Per org rules in `desk.toml` that act by themselves: a new assigned ticket makes its card, failed CI tells the card's Claude to fix it, a long monitoring alert opens an investigation, a schedule makes a card every Monday at 9. |
 | 🛎️ **Desk agent** | desk's own Claude for desk itself: setup wizards, answers from the docs, the board and settings by asking. See [above](#the-desk-agent). |
 | 📱 **Your phone** | A Telegram bot brings cards that need you to your phone while you're away: Allow or Deny a command, pick an answer, or reply to a card's Claude. **Desk Control** goes further: a forum group per organization with a topic per card, mirrored live. No port opened. |
@@ -298,6 +299,7 @@ desk, where the Desk agent reads it). Where to look:
   [workspace](https://desk.domivega.com/sessions/workspace/),
   [Review & ship](https://desk.domivega.com/sessions/review/) on worktrees,
   [ad-hoc sessions](https://desk.domivega.com/sessions/adhoc/),
+  [imported Claude Code sessions](https://desk.domivega.com/sessions/import/),
   [Zed and other ACP editors](https://desk.domivega.com/sessions/editors/) and
   [plan usage](https://desk.domivega.com/sessions/usage/).
 - **[Organizations](https://desk.domivega.com/orgs/organizations/)**: folders, Claude profiles and
