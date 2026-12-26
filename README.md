@@ -149,6 +149,8 @@ Download `desk-<version>-macos.zip` from the [latest release](https://github.com
 xattr -dr com.apple.quarantine /Applications/desk.app
 ```
 
+desk says on its toolbar when a newer release is out (Settings → General → Check for updates).
+
 From source, with Go and the Xcode command line tools: `packaging/macos/build-app.sh` builds
 `dist/desk.app`. Run the app rather than a bare binary: macOS only shows an app bundle's
 notifications. Data lives where it does on Linux (`~/.config/desk`, `~/.local/share/desk`).

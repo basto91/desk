@@ -173,6 +173,15 @@ server's tools are sent with every turn, whether the card uses them or not. Turn
 cards rely on one of yours. Sessions started after **Save** take the change; a running one keeps
 what it started with.
 
+### Check for updates
+
+macOS only. On unless you turn it off (`[updates] check = false` in `settings.toml`). desk asks
+GitHub for its latest release at start and every 6 hours (an anonymous request: no account or data
+of yours goes with it); a newer one shows on the toolbar as **desk <version> available**, which
+opens its release page, and as one notification per release. Under the switch, the running version
+and what the last check found, with **Check now**, which asks even with the switch off and says why
+when it can't.
+
 ## IDE
 
 The editors desk works with, off until you turn them on. **Zed and other ACP editors** (`[ide] zed` in
