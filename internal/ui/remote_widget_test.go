@@ -86,7 +86,7 @@ func TestRemoteWidget(t *testing.T) {
 	f.Fail("sendWidget", "Bad Request: method not found")
 	h.u.phoneUpdate(dm("/widget"))
 	h.pumpUntil("refused", func() bool {
-		return len(posted(f)) > 0 && strings.Contains(posted(f)[len(posted(f))-1], "send the widget")
+		return len(posted(f)) > 0 && strings.Contains(lastPosted(f), "send the widget")
 	})
 	if h.u.phone.widget != nil {
 		t.Fatal("kept a widget that never went")

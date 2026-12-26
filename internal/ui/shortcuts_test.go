@@ -134,7 +134,7 @@ func TestShortcutsPageDraws(t *testing.T) {
 		}
 		return false
 	}
-	if !has("fixed") || !has("or") || !has("Ctrl+N") || !has("Change") || has("Press a key…") || has("Cancel") {
+	if !has("fixed") || !has("or") || !has(keys.Cap("board.new")) || !has("Change") || has("Press a key…") || has("Cancel") {
 		t.Fatal("the page's rows")
 	}
 	h.clickButton("keyChangeboard.new")

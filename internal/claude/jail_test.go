@@ -20,7 +20,7 @@ func confine(t *testing.T, f func(dir string) (hide, keep []string)) {
 // and, inside them, its own and --add-dir folders kept; a profile's bwrap
 // takes them before its command.
 func TestJail(t *testing.T) {
-	home, walls := t.TempDir(), t.TempDir()
+	home, walls := realDir(t), realDir(t)
 	other, images, dir := filepath.Join(walls, "Globex"), filepath.Join(walls, "images"), t.TempDir()
 	os.MkdirAll(other, 0o755)
 	os.MkdirAll(images, 0o755)
@@ -65,11 +65,22 @@ func TestJail(t *testing.T) {
 	}
 }
 
+// realDir is a t.TempDir as Jail says it, symlinks resolved (macOS's /var
+// is /private/var).
+func realDir(t *testing.T) string {
+	t.Helper()
+	d, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
 // TestJailSSHConfig: the default account's own bwrap binds a copy of a
 // symlinked ~/.ssh/config, kept in its ~/.claude, over the file: in the
 // namespace a store's root-owned file is nobody's, and ssh refuses it.
 func TestJailSSHConfig(t *testing.T) {
-	home, dir, bin := t.TempDir(), t.TempDir(), t.TempDir()
+	home, dir, bin := realDir(t), t.TempDir(), t.TempDir()
 	os.WriteFile(filepath.Join(bin, "bwrap"), []byte("#!/bin/sh\n"), 0o755)
 	t.Setenv("PATH", bin)
 	t.Setenv("CLAUDE_PROFILE", "")

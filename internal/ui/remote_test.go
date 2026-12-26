@@ -47,6 +47,16 @@ func posted(f *tgfake.Server) (out []string) {
 	return out
 }
 
+// lastPosted is the last of posted, "" before any: read once, since a post
+// can come between two reads.
+func lastPosted(f *tgfake.Server) string {
+	p := posted(f)
+	if len(p) == 0 {
+		return ""
+	}
+	return p[len(p)-1]
+}
+
 // buttonData is the callback data of the last rich message's button text.
 func buttonData(t *testing.T, f *tgfake.Server, text string) string {
 	t.Helper()
@@ -162,7 +172,7 @@ func TestRemoteTopic(t *testing.T) {
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "claude", Text: "  "})
 	h.u.save()
 	h.topicOf(c.ID)
-	last := posted(f)[len(posted(f))-1]
+	last := lastPosted(f)
 	for _, s := range []string{"**🧑 You** · _in desk_\n\nalso the logout", "<details><summary>🔧 2 tools · Edit: auth.go</summary>", "- **Bash** Run the tests\n- **Edit** `~/auth.go`", "‹redacted›", "**⚠️ Error**\n\na hiccup", "**💬 CTO**", "\n\n---\n\n"} {
 		if !strings.Contains(last, s) {
 			t.Fatalf("%q lacks %q", last, s)
@@ -181,7 +191,7 @@ func TestRemoteTopic(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(f.Last("editMessageText")["rich_message"]), "Your turn") {
 		t.Fatalf("header %v", f.Last("editMessageText"))
 	}
-	if !strings.Contains(posted(f)[len(posted(f))-1], "git push") || !strings.Contains(js(f.Last("sendRichMessage")["reply_markup"]), `"style":"success"`) {
+	if !strings.Contains(lastPosted(f), "git push") || !strings.Contains(js(f.Last("sendRichMessage")["reply_markup"]), `"style":"success"`) {
 		t.Fatal("request not posted")
 	}
 	h.u.phoneUpdate(groupPress(7, buttonData(t, f, "Allow once"))) // a stranger
@@ -310,7 +320,7 @@ func TestRemoteLife(t *testing.T) {
 	}
 	h.u.moveTo(c.ID, "In progress")
 	h.u.save()
-	if tp := h.topicOf(c.ID); tp == nil || len(f.Calls("createForumTopic")) != 2 || posted(f)[len(posted(f))-1] != "On it." {
+	if tp := h.topicOf(c.ID); tp == nil || len(f.Calls("createForumTopic")) != 2 || lastPosted(f) != "On it." {
 		t.Fatalf("no new topic %+v %q", tp, posted(f))
 	}
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "tool", Text: "Bash: ls"}) // summary: no tools

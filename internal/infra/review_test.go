@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -184,7 +185,7 @@ func TestReviewStale(t *testing.T) {
 // without CLAUDE.md, and its JSON is read; a failure says why.
 func TestReviewCmd(t *testing.T) {
 	noUnix(t)
-	dir := t.TempDir()
+	dir, _ := filepath.EvalSymlinks(t.TempDir()) // sh's $PWD may be the real path: macOS's /var is /private/var
 	out := `{"structured_output":{"understood":true,"changes_existing_files":false,"changes_services":false,"reason":"lists files"}}`
 	var args []string
 	ClaudeCmd = func(a ...string) *exec.Cmd {

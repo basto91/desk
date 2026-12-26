@@ -937,6 +937,7 @@ func TestCoverPanelHeader(t *testing.T) {
 	}
 	top := image.Rect(0, 0, 700, 160)
 	h.clickIn(sz, top, pane(false), "pnLink"+id+"https://example.com/doc")
+	h.pumpUntil("the link", func() bool { b, _ := os.ReadFile(opened); return len(b) > 0 }) // each opener is a process of its own: one at a time keeps their order
 	h.clickIn(sz, top, pane(false), "pnArt"+id+art)
 	h.pumpUntil("xdg-open", func() bool {
 		b, _ := os.ReadFile(opened)

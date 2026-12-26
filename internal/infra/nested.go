@@ -61,6 +61,22 @@ type muting struct {
 	timer  *time.Timer
 }
 
+// promptLine is the row the cursor is at, or the one above when that is
+// empty and the one above full: a prompt as wide as the pane (fish cuts its
+// own to fit) leaves the cursor on the next line. n is its absolute line.
+// Caller holds mu.
+func (t *Term) promptLine() (l string, n int) {
+	p := t.emu.CursorPosition()
+	n = t.emu.ScrollbackLen() + p.Y
+	l = strings.TrimRight(t.line(n), " ")
+	if l == "" && p.Y > 0 {
+		if up := strings.TrimRight(t.line(n-1), " "); ansi.StringWidth(up) >= t.emu.Width()-1 {
+			return up, n - 1
+		}
+	}
+	return l, n
+}
+
 // maybeNested types the integration into a shell a running command started,
 // once its prompt shows, so its commands become blocks too. Nothing it
 // prints reaches the screen until its new prompt's B mark (muted): the echo
@@ -71,16 +87,7 @@ func (t *Term) maybeNested() {
 	if t.c == nil || t.nested || t.emu.IsAltScreen() || !nestedShell(t.cmd) {
 		return
 	}
-	p := t.emu.CursorPosition()
-	l := strings.TrimRight(t.line(t.emu.ScrollbackLen()+p.Y), " ")
-	if l == "" && p.Y > 0 {
-		// a prompt as wide as the pane (fish cuts its own to fit) leaves the
-		// cursor on the next line, as in maybeInject; no mark of this shell's
-		// says where it is, so only a full row counts
-		if up := strings.TrimRight(t.line(t.emu.ScrollbackLen()+p.Y-1), " "); ansi.StringWidth(up) >= t.emu.Width()-1 {
-			l = up
-		}
-	}
+	l, _ := t.promptLine()
 	if strings.HasPrefix(l, "PS ") || !slices.ContainsFunc(promptEnd, func(e string) bool { return strings.HasSuffix(l, e) }) {
 		return
 	}

@@ -525,7 +525,8 @@ func TestPowerShellIntegration(t *testing.T) {
 
 // TestInjectFullWidthPrompt: a prompt that fills the pane leaves the cursor on
 // the next, empty line; the shell's own B mark still finds it (fish's default
-// prompt with a long git branch). Unmarked, an empty line is no prompt.
+// prompt with a long git branch), however wide its row. Unmarked, only a full
+// row counts (TestInjectWidePrompt).
 func TestInjectFullWidthPrompt(t *testing.T) {
 	for _, marked := range []bool{false, true} {
 		term, r := fakeTermA(t, "local")
@@ -534,7 +535,7 @@ func TestInjectFullWidthPrompt(t *testing.T) {
 		if marked {
 			term.b = &pos{0, 9}
 		}
-		term.emu.Write([]byte("~/a (br)> \r\n"))
+		term.emu.Write([]byte("a (br)> \r\n"))
 		term.maybeInject()
 		if term.injected != marked {
 			t.Fatalf("marked %v: injected %v", marked, term.injected)

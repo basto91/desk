@@ -840,7 +840,7 @@ func Add(root, dir string) (string, error) {
 		break
 	}
 	if !under {
-		return "", fmt.Errorf("%s is not inside a search folder (Settings → Search folders)", dir)
+		return "", fmt.Errorf("not inside a search folder (Settings → Search folders): %s", dir)
 	}
 	if err := os.MkdirAll(filepath.Join(dir, DeskDir), 0o755); err != nil {
 		return "", err

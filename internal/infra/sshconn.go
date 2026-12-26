@@ -14,6 +14,7 @@ import (
 	"github.com/lfdominguez/desk/internal/sshc"
 	"github.com/lfdominguez/desk/internal/sshconfig"
 	"github.com/lfdominguez/desk/internal/telemetry"
+	"github.com/lfdominguez/desk/internal/tty"
 )
 
 // desk speaks SSH itself (internal/sshc, no ssh binary): one connection per
@@ -115,6 +116,7 @@ type sshProc struct {
 	out     io.Reader // stdout and stderr
 	release func()
 	w, h    int
+	q       tty.Queue
 }
 
 func newSSHProc(w, h int) *sshProc {
@@ -136,7 +138,10 @@ func (p *sshProc) session() *sshc.Session {
 	return p.s
 }
 
-func (p *sshProc) Write(b []byte) (int, error) {
+// Write types b without waiting for the server to take it (tty.Queue).
+func (p *sshProc) Write(b []byte) (int, error) { return p.q.Write(b, p.write) }
+
+func (p *sshProc) write(b []byte) (int, error) {
 	if s := p.session(); s != nil && s.Stdin != nil {
 		return s.Stdin.Write(b)
 	}

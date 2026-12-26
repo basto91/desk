@@ -126,7 +126,7 @@ func TestRemoteInfra(t *testing.T) {
 	if top.Ask != "infra:8" || !strings.Contains(fmt.Sprint(f.Last("editMessageText")), "→ answered") {
 		t.Fatalf("ask %q, edit %v", top.Ask, f.Last("editMessageText"))
 	}
-	if last := posted(f)[len(posted(f))-1]; !strings.Contains(last, "hosts**\n\n```diff\n--- a\n+++ b\nxxx") || !strings.Contains(last, "x…\n```") || strings.Contains(fmt.Sprint(f.Last("sendRichMessage")["reply_markup"]), "Always") {
+	if last := lastPosted(f); !strings.Contains(last, "hosts**\n\n```diff\n--- a\n+++ b\nxxx") || !strings.Contains(last, "x…\n```") || strings.Contains(fmt.Sprint(f.Last("sendRichMessage")["reply_markup"]), "Always") {
 		t.Fatalf("diff approval %s %v", last, f.Last("sendRichMessage")["reply_markup"])
 	}
 	h.u.infraStatus([]infra.TabStatus{{Org: "Acme", Name: "Acme", State: "working", Last: "Disk is fine."}})

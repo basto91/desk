@@ -27,10 +27,15 @@ day). A release's section here is its notes on GitHub. The format follows
   at the commas between links.
 - Card sessions no longer compact their conversation at nearly every turn: desk set Claude Code's
   compaction window as `400k`, which Claude Code reads as 400 tokens; it is `400000` now.
-- A shell started inside an infra pane whose prompt fills the pane's width (fish 3 cuts its prompt
-  to fit) gets its command blocks: the pane no longer looks busy for as long as that shell is open.
+- An infra pane whose shell's prompt fills its width (fish 3 cuts its prompt to fit) gets its
+  command blocks, and so does a shell started inside it: the pane no longer looks busy for as long
+  as that shell is open.
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
+- An infra pane, or a card's Claude Code terminal, no longer freezes when more is typed into it at
+  once than the system holds: a large paste, and on macOS desk's own setup of a zsh or fish pane.
+- Adding an organization outside the search folders says why first, so a long path no longer cuts
+  the reason off.
 - A card's worktree is made where its folder is when that folder is reached through a symlink
   (on macOS every folder under `/var`): the card no longer points at a path that doesn't exist.
 

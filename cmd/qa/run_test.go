@@ -152,11 +152,16 @@ func TestCoverBase(t *testing.T) {
 	stdout(t, func() {
 		err = cover([]string{"-base", "HEAD~1", "-report", rep, "-link", "https://example.com/blob/x/"})
 	})
-	if err == nil || !strings.Contains(err.Error(), "0.0% covered (0 of 3), under 98%") || !strings.Contains(err.Error(), "internal/a/a.go:15") {
+	// Go 1.27's coverage leaves out a function's opening line
+	n, from := "3", "15"
+	if err != nil && strings.Contains(err.Error(), "(0 of 2)") {
+		n, from = "2", "16"
+	}
+	if err == nil || !strings.Contains(err.Error(), "0.0% covered (0 of "+n+"), under 98%") || !strings.Contains(err.Error(), "internal/a/a.go:"+from) {
 		t.Errorf("untested: %v", err)
 	}
-	if b, _ := os.ReadFile(rep); !strings.Contains(string(b), "| `internal/a/a.go` | 0 / 3 · 0.0% |") ||
-		!strings.Contains(string(b), "[L15–17](https://example.com/blob/x/internal/a/a.go#L15-L17)") || !strings.Contains(string(b), "since `HEAD~1`") {
+	if b, _ := os.ReadFile(rep); !strings.Contains(string(b), "| `internal/a/a.go` | 0 / "+n+" · 0.0% |") ||
+		!strings.Contains(string(b), "[L"+from+"–17](https://example.com/blob/x/internal/a/a.go#L"+from+"-L17)") || !strings.Contains(string(b), "since `HEAD~1`") {
 		t.Errorf("an untested change's report:\n%s", b)
 	}
 	stdout(t, func() { err = cover([]string{"-base", "HEAD~1", "-min", "0"}) })
@@ -166,7 +171,7 @@ func TestCoverBase(t *testing.T) {
 
 	os.WriteFile(filepath.Join(dir, "internal/a/sub_test.go"), []byte("package a\n\nimport \"testing\"\n\nfunc TestSub(t *testing.T) { Sub(2, 1) }\n"), 0o644)
 	out = stdout(t, func() { err = cover([]string{"-base", "HEAD~1"}) })
-	if err != nil || !strings.Contains(out, "changed lines since HEAD~1: 100.0% covered (3 of 3)") {
+	if err != nil || !strings.Contains(out, "changed lines since HEAD~1: 100.0% covered ("+n+" of "+n+")") {
 		t.Errorf("tested: %v %q", err, out)
 	}
 
