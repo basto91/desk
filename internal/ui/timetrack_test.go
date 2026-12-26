@@ -259,3 +259,28 @@ func TestDeskTimeReport(t *testing.T) {
 		t.Fatal("a bad range accepted")
 	}
 }
+
+// TestTimeViewPhases: a card finished in the range draws its time per
+// column, Claude's bar stands on the user's, and the span being measured
+// counts before it is logged.
+func TestTimeViewPhases(t *testing.T) {
+	h := newHarness(t)
+	now := time.Date(2026, 3, 12, 15, 0, 0, 0, time.Local)
+	replace(t, &timeNow, func() time.Time { return now })
+	c := h.u.b.Add(0, kanban.Card{Title: "Fix login", Org: "Acme"})
+	p := h.u.b.Card(c.ID)
+	p.Created, p.Finished = now.Add(-6*time.Hour), now.Add(-time.Hour)
+	p.Moves = []kanban.Move{{Col: "To do", At: now.Add(-6 * time.Hour)}, {Col: "In progress", At: now.Add(-5 * time.Hour)}, {Col: "Review", At: now.Add(-3 * time.Hour)}, {Col: "Done", At: now.Add(-time.Hour)}}
+	h.u.addTime(kanban.TimeEntry{Kind: kanban.TimeClaude, Card: c.ID, Org: "Acme", At: now.Add(-4 * time.Hour), Secs: 1800})
+	h.u.act.card, h.u.act.org, h.u.act.from, h.u.act.last = c.ID, "Acme", now.Add(-10*time.Minute), now
+	if r := h.u.report(0, "", now); r.you != 10*time.Minute || r.claude != 30*time.Minute {
+		t.Fatalf("you %v, Claude %v", r.you, r.claude)
+	}
+	h.u.view = viewTime
+	h.frame()
+	for _, want := range []string{"To do 1h", "In progress 2h", "Review 2h"} {
+		if !h.has(want) {
+			t.Errorf("no %q", want)
+		}
+	}
+}

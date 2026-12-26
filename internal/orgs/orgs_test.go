@@ -261,6 +261,44 @@ func TestAdd(t *testing.T) {
 			t.Errorf("%s: added", d)
 		}
 	}
+	os.WriteFile(filepath.Join(work, "file"), nil, 0o600)
+	if _, err := Add(work, filepath.Join(work, "file")); err == nil {
+		t.Error("a file added")
+	}
+	os.MkdirAll(filepath.Join(work, "Umbrella", DeskDir), 0o755)
+	os.Symlink("gone/desk.toml", filepath.Join(work, "Umbrella", DeskDir, "desk.toml")) // O_EXCL: there already
+	if n, err := Add(work, filepath.Join(work, "Umbrella")); err != nil || n != "Umbrella" {
+		t.Errorf("a dangling desk.toml: %q %v", n, err)
+	}
+}
+
+// TestAddTwice: a name an earlier search folder already gives is refused.
+func TestAddTwice(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	work, other := t.TempDir(), t.TempDir()
+	t.Setenv("DESK_ROOT", work)
+	os.MkdirAll(filepath.Join(work, "Acme", DeskDir), 0o755)
+	SaveFolders([]Folder{{Path: work, Depth: 1}, {Path: other, Depth: 1}})
+	if n, err := Add(work, filepath.Join(other, "Acme")); err == nil || !strings.Contains(err.Error(), "already gives") {
+		t.Fatalf("added as %q: %v", n, err)
+	}
+}
+
+// TestAddReadOnly: a .desk that can't be written is an error.
+func TestAddReadOnly(t *testing.T) {
+	if os.Getuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("writes anywhere")
+	}
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	work := t.TempDir()
+	t.Setenv("DESK_ROOT", work)
+	desk := filepath.Join(work, "Acme", DeskDir)
+	os.MkdirAll(desk, 0o755)
+	os.Chmod(desk, 0o500)
+	t.Cleanup(func() { os.Chmod(desk, 0o700) })
+	if _, err := Add(work, filepath.Join(work, "Acme")); err == nil {
+		t.Fatal("added")
+	}
 }
 
 // TestAdopt: the skipped subfolders the board has cards of get a .desk,
