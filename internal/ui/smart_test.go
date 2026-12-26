@@ -76,6 +76,7 @@ func TestLinkFields(t *testing.T) {
 		{grafana, []string{grafana}},
 		{grafana + ",ABC-3", []string{grafana, "ABC-3"}},
 		{"https://a.example.com,https://b.example.com", []string{"https://a.example.com", "https://b.example.com"}},
+		{"https://a.example.com/p,HTTPS://b.example.com/x", []string{"https://a.example.com/p", "HTTPS://b.example.com/x"}},
 		{"https://a.example.com x,y", []string{"https://a.example.com", "x", "y"}},
 		{"notalink,more", []string{"notalink", "more"}},
 		{kibana, []string{kibana}},

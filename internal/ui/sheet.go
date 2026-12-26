@@ -205,7 +205,10 @@ func linkFields(text string) []string {
 }
 
 // isURL says whether s starts as a web address.
-func isURL(s string) bool { return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://") }
+func isURL(s string) bool {
+	s = strings.ToLower(s)
+	return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://")
+}
 
 // commit creates the card, or saves it. A new card's request fills its
 // fields (smartApply) unless Claude already did (Improve).
