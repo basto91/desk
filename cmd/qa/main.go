@@ -62,6 +62,7 @@ var floors = map[string]float64{
 	"github.com/lfdominguez/desk/internal/links":        99,
 	"github.com/lfdominguez/desk/internal/orgs":         99,
 	"github.com/lfdominguez/desk/internal/sshc":         95,
+	"github.com/lfdominguez/desk/internal/sshc/sshtest": 48, // a test server: its own tests pin what CI's changed lines need; sshc's and infra's use the rest
 	"github.com/lfdominguez/desk/internal/sshconfig":    97,
 	"github.com/lfdominguez/desk/internal/telemetry":    100,
 	"github.com/lfdominguez/desk/internal/term":         98,

@@ -396,6 +396,7 @@ func (s *Server) session(sc *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 	s.mu.Unlock()
 	for r := range reqs {
 		ok := true
+		var run func() // what the request starts, after its reply: a command that ends at once can't close the channel first
 		switch r.Type {
 		case "env":
 			var p struct{ Name, Value string }
@@ -439,9 +440,9 @@ func (s *Server) session(sc *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 			started = true
 			if o.Real {
 				s.procs.Add(1)
-				go func() { exit(real.run(s, ch, o, env, tty, "sh", "-c", p.Cmd)) }()
+				run = func() { exit(real.run(s, ch, o, env, tty, "sh", "-c", p.Cmd)) }
 			} else {
-				go func() { exit(s.run(sc, ch, p.Cmd, fakePty(tty), sigs)) }()
+				run = func() { exit(s.run(sc, ch, p.Cmd, fakePty(tty), sigs)) }
 			}
 		case "shell":
 			started = true
@@ -451,10 +452,10 @@ func (s *Server) session(sc *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 					sh = []string{"bash", "--norc", "--noprofile", "-i"}
 				}
 				s.procs.Add(1)
-				go func() { exit(real.run(s, ch, o, env, tty, sh...)) }()
+				run = func() { exit(real.run(s, ch, o, env, tty, sh...)) }
 				break
 			}
-			go func() {
+			run = func() {
 				if p := fakePty(tty); p != "" {
 					fmt.Fprintln(ch, p)
 				}
@@ -474,21 +475,21 @@ func (s *Server) session(sc *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 					}
 					s.run(sc, ch, l, fakePty(tty), sigs)
 				}
-			}()
+			}
 		case "subsystem":
 			var p struct{ Name string }
 			ssh.Unmarshal(r.Payload, &p)
 			switch {
 			case p.Name == "sftp" && !o.NoSFTP:
 				started = true
-				go func() {
+				run = func() {
 					srv, _ := sftp.NewServer(ch, sftp.WithServerWorkingDirectory(o.Dir))
 					srv.Serve()
 					exit(0)
-				}()
+				}
 			case p.Name == "echo":
 				started = true
-				go func() { fmt.Fprintln(ch, "subsystem echo"); exit(0) }()
+				run = func() { fmt.Fprintln(ch, "subsystem echo"); exit(0) }
 			default:
 				ok = false
 			}
@@ -497,6 +498,9 @@ func (s *Server) session(sc *ssh.ServerConn, ch ssh.Channel, reqs <-chan *ssh.Re
 		}
 		if r.WantReply {
 			r.Reply(ok || started && r.Type == "env", nil)
+		}
+		if run != nil {
+			go run()
 		}
 	}
 	real.signal("HUP") // the channel went: hang up what runs on it
@@ -511,17 +515,20 @@ func fakePty(p *ptyReq) string {
 
 // realProc is a Real session's process, once started.
 type realProc struct {
-	mu  sync.Mutex
-	cmd *exec.Cmd
-	pty *os.File
+	mu         sync.Mutex
+	cmd        *exec.Cmd
+	pty        *os.File
+	cols, rows uint32 // a window-change that came before the PTY did: run opens it at this size
 }
 
 func (r *realProc) resize(cols, rows uint32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.pty != nil {
-		pty.Setsize(r.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+	if r.pty == nil {
+		r.cols, r.rows = cols, rows
+		return
 	}
+	pty.Setsize(r.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 }
 
 var signals = map[string]syscall.Signal{"HUP": syscall.SIGHUP, "INT": syscall.SIGINT, "KILL": syscall.SIGKILL, "TERM": syscall.SIGTERM}
@@ -555,7 +562,11 @@ func (r *realProc) run(s *Server, ch ssh.Channel, o Opts, env map[string]string,
 	r.cmd = cmd
 	if tty != nil {
 		cmd.Env = append(cmd.Env, "TERM="+tty.Term)
-		f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(tty.Cols), Rows: uint16(tty.Rows)})
+		ws := &pty.Winsize{Cols: uint16(tty.Cols), Rows: uint16(tty.Rows)}
+		if r.cols != 0 {
+			ws.Cols, ws.Rows = uint16(r.cols), uint16(r.rows)
+		}
+		f, err := pty.StartWithSize(cmd, ws)
 		if err != nil {
 			r.mu.Unlock()
 			fmt.Fprintln(ch.Stderr(), err)
