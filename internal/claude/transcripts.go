@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,6 +71,8 @@ type tline struct {
 	Entrypoint string          `json:"entrypoint"`
 	Sidechain  bool            `json:"isSidechain"`
 	Meta       bool            `json:"isMeta"`
+	Summary    bool            `json:"isCompactSummary"` // Claude Code's own, of what it compacted, as a user message
+	Parent     string          `json:"parentUuid"`       // the entry it follows
 	AITitle    string          `json:"aiTitle"`
 	Timestamp  time.Time       `json:"timestamp"`
 	Message    json.RawMessage `json:"message"`
@@ -100,7 +103,7 @@ func readTranscript(file string) (Transcript, bool) {
 			if t.Dir == "" && x.Cwd != "" {
 				t.Dir = x.Cwd
 			}
-			if t.Prompt == "" && x.Type == "user" && !x.Sidechain && !x.Meta {
+			if t.Prompt == "" && x.Type == "user" && !x.Sidechain && !x.Meta && !x.Summary {
 				t.Prompt = userText(x.Message)
 			}
 			if x.AITitle != "" {
@@ -175,6 +178,8 @@ type Said struct {
 
 // Conversation is the main thread of the transcript at path, in order:
 // subagents' lines (sidechains) and what isn't text or a tool use left out.
+// The file keeps what the user rewound past too: a prompt after the same
+// entry as an earlier one takes its place, and that of all since.
 func Conversation(path string) ([]Said, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -182,6 +187,7 @@ func Conversation(path string) ([]Said, error) {
 	}
 	defer f.Close()
 	var out []Said
+	after := map[string]int{} // where in out the prompt following each entry is
 	r := bufio.NewReader(f)
 	for {
 		l, err := r.ReadBytes('\n')
@@ -189,7 +195,14 @@ func Conversation(path string) ([]Said, error) {
 		if json.Unmarshal(l, &x) == nil && !x.Sidechain {
 			switch x.Type {
 			case "user":
-				if s := userText(x.Message); s != "" && !x.Meta {
+				if s := userText(x.Message); s != "" && !x.Meta && !x.Summary {
+					if i, ok := after[x.Parent]; ok {
+						out = out[:i]
+						maps.DeleteFunc(after, func(_ string, at int) bool { return at >= i })
+					}
+					if x.Parent != "" {
+						after[x.Parent] = len(out)
+					}
 					out = append(out, Said{At: x.Timestamp, You: s})
 				}
 			case "assistant":

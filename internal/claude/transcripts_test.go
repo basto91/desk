@@ -3,6 +3,7 @@ package claude
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +145,38 @@ func TestConversation(t *testing.T) {
 	}
 	if _, err := Conversation(filepath.Join(home, "missing.jsonl")); err == nil {
 		t.Error("a missing transcript read")
+	}
+}
+
+// TestConversationCompacted: Claude Code's summary of what it compacted
+// isn't the user's words, in the conversation or as the first prompt.
+func TestConversationCompacted(t *testing.T) {
+	home := t.TempDir()
+	sum := `{"type":"user","cwd":"/w","isCompactSummary":true,"message":{"content":"This session is being continued from a previous conversation."}}`
+	p := writeTranscript(t, filepath.Join(home, ".claude"), "s", time.Now(), sum, tUser, sum, tReply)
+	got, _ := Conversation(p)
+	if len(got) != 3 || got[0].You != "Fix the login bug\nin the API" || got[1].Text != "Looking." {
+		t.Fatalf("got %+v", got)
+	}
+	if x, ok := readTranscript(p); !ok || x.Prompt != got[0].You {
+		t.Fatalf("listed as %q", x.Prompt)
+	}
+}
+
+// TestConversationRewound: what the user rewound past, in the file still,
+// isn't in the conversation.
+func TestConversationRewound(t *testing.T) {
+	say := func(parent, text string) string {
+		return `{"type":"user","parentUuid":"` + parent + `","message":{"content":"` + text + `"}}`
+	}
+	p := writeTranscript(t, filepath.Join(t.TempDir(), ".claude"), "s", time.Now(),
+		say("", "one"), say("a", "two"), say("b", "three"), say("a", "two again"), say("b", "three after"), say("", "last"))
+	got, _ := Conversation(p)
+	var you []string
+	for _, s := range got {
+		you = append(you, s.You)
+	}
+	if want := []string{"one", "two again", "three after", "last"}; !slices.Equal(you, want) {
+		t.Fatalf("got %q", you)
 	}
 }
