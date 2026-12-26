@@ -464,6 +464,7 @@ type settings struct {
 	Soul     string            `toml:"soul,omitempty"`       // who desk's agent is, in place of the shipped one (Soul)
 	UserMCP  bool              `toml:"user_mcp,omitempty"`   // cards load the user's own MCP servers too (UserMCP)
 	IDE      IDE               `toml:"ide,omitempty"`        // the editors desk works with (ide.go)
+	Updates  Updates           `toml:"updates,omitempty"`    // whether desk checks for a newer release (updates.go)
 	Sentry   Sentry            `toml:"sentry,omitempty"`     // where desk reports its own crashes (internal/telemetry)
 	Phone    Phone             `toml:"phone,omitempty"`      // an older settings.toml's bot, moved to Telegram's by migrateTelegram
 	Telegram Telegram          `toml:"telegram,omitempty"`   // Desk Control (telegram.go)
