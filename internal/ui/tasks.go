@@ -37,6 +37,7 @@ type task struct {
 	pending    map[string]pend // a subagent's tool uses without a result yet, by id
 	briefed    bool            // a subagent's brief is in the company log
 	reported   bool            // and its result
+	told       bool            // its final answer is in the conversation
 }
 
 // pend is a tool use waiting on its result.
@@ -102,6 +103,35 @@ func (u *ui) onTask(card string, up *claude.Task) {
 	}
 	t.ended()
 	u.logTask(card, t)
+	u.tellAnswer(card, t)
+}
+
+// who is what the conversation calls subagent t: its kind.
+func (t *task) who() string { return cmp.Or(t.Agent, "subagent") }
+
+// answer is what subagent t ended with: its last message, when it stopped on
+// one, else its summary, unless that only says it completed (Claude Code's
+// often does); "" when neither says.
+func (t *task) answer() string {
+	if n := len(t.msgs); n > 0 && t.msgs[n-1].Who == "claude" {
+		return t.msgs[n-1].Text
+	}
+	if strings.HasPrefix(t.Summary, `Agent "`) {
+		return ""
+	}
+	return t.Summary
+}
+
+// tellAnswer puts a subagent's final answer in card's conversation, once
+// each time it ends.
+func (u *ui) tellAnswer(card string, t *task) {
+	if t.Shell || t.told || t.end.IsZero() || u.b.Card(card) == nil {
+		return
+	}
+	if a := t.answer(); a != "" {
+		t.told = true
+		u.sayMsg(card, kanban.ChatMsg{Who: "agent", Name: t.who(), Text: a})
+	}
 }
 
 // logTask puts a subagent's brief, then its result, in its card's
@@ -140,7 +170,7 @@ func (u *ui) resume(card, id, toolUse, line string) {
 	if t == nil {
 		t = u.newTask(card, claude.Task{ID: id, Name: "Resumed subagent"})
 	}
-	t.uses, t.Status = append(t.uses, toolUse), "running"
+	t.uses, t.Status, t.told, t.Summary = append(t.uses, toolUse), "running", false, ""
 	t.ended()
 	t.msgs = append(t.msgs, kanban.ChatMsg{Who: "tool", Text: line, At: time.Now()})
 }

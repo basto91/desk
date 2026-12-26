@@ -8,6 +8,13 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ### Added
 
+- **The conversation is an activity tree.** A session reads down one line, each thing with its icon.
+  Your prompts are blue bands across the whole width, so they're easy to find. Tools used in a row
+  fold under **Tools called**, with how many of each kind, how long they took and what failed. What
+  Claude asks a subagent, the subagent's work so far (folded) and its final answer are rows of their own.
+- The prompt you're reading under stays pinned at the top, and **Alt+↑** / **Alt+↓** go to your
+  previous and next prompt.
+- **Fold all** / **Unfold all** in a session's header.
 - **Pictures in Desk Control.** A file change waiting for approval (an infra file approval, a
   card's Edit or Write, in its topic or, for a card not mirrored, in the bot's private chat) comes
   as a picture of its colored diff, with line numbers, the diff folded
@@ -31,6 +38,9 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ### Changed
 
+- An Edit starts folded, with its **+4 −3**: click it for the diff.
+- A session's header is shorter: its account, folder, links, artifacts and figures share rows, and
+  the status shows once. The message box is a plain line on the pane.
 - Desk Control's topics keep their names (a card's key and ticket, "Infra"): the state moved into
   the pinned header, edited in place, so the topics no longer fill with "renamed the topic" lines.
   The Infra topic's header shows the organization's own session and lists the card tabs on one
@@ -41,6 +51,8 @@ day). A release's section here is its notes on GitHub. The format follows
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
+- A card's worktree is made where its folder is when that folder is reached through a symlink
+  (on macOS every folder under `/var`): the card no longer points at a path that doesn't exist.
 
 ## [2026.12.08] - 2026-12-08
 

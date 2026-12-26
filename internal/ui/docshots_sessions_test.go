@@ -245,6 +245,7 @@ func sessPanel(s *shooter) {
 	c := s.u.b.Card(id)
 	link := s.at("pnLink" + id + c.Links[0].URL)
 	icons := union(s.at("pnFull"), s.at("pnClose"))
+	s.click("pnFold" + id) // its tools
 	copyBtn := s.at("msgCopy" + id + "-3")
 	explain := s.at("explain" + id + "go test ./export/...")
 	send := s.at("pnSend")
@@ -253,7 +254,7 @@ func sessPanel(s *shooter) {
 	s.shot("sess-panel",
 		cut{"header", sessRows(sessPanelX, scaled(image.Pt(0, 41)).Y, link.Max.Y+scaled(image.Pt(0, 34)).Y), false},
 		cut{"icons", around(icons, 4), true},
-		cut{"tools", sessRows(sessPanelX, explain.Min.Y-scaled(image.Pt(0, 40)).Y, explain.Max.Y+scaled(image.Pt(0, 30)).Y), false},
+		cut{"tools", sessRows(sessPanelX, s.at("run"+id+"-1").Min.Y-scaled(image.Pt(0, 4)).Y, explain.Max.Y+scaled(image.Pt(0, 30)).Y), false},
 		cut{"reply", sessRows(sessPanelX, copyBtn.Min.Y-scaled(image.Pt(0, 8)).Y, copyBtn.Max.Y+scaled(image.Pt(0, 120)).Y), false},
 		cut{"", around(copyBtn, 3), true},
 		cut{"composer", sessRows(sessPanelX, send.Min.Y-scaled(image.Pt(0, 92)).Y, send.Max.Y+scaled(image.Pt(0, 12)).Y), false},
@@ -311,6 +312,8 @@ func sessFlow(s *shooter) {
 	s.u.rail = false
 	s.settle()
 	main := scaled(image.Pt(233, 0)).X
+	s.shot("sess-agents")
+	s.click("pnFold" + id) // its tools and the subagent's
 	cmd := "go test ./internal/auth/..."
 	ex := s.at("explain" + id + cmd)
 	s.move(sessPt(10, 10))
@@ -588,7 +591,13 @@ func sessDiffs(s *shooter) {
 	s.u.openSession(id)
 	s.settle()
 	m1, m2 := id+"-1", id+"-2"
+	s.click("run" + id + "-1")
+	s.move(sessPt(10, 10))
+	s.shot("sess-tree", cut{"run", sessRows(scaled(image.Pt(233, 0)).X, s.at("run"+id+"-1").Min.Y-scaled(image.Pt(0, 6)).Y, s.at("msgCopy"+id+"-4").Min.Y-scaled(image.Pt(0, 8)).Y), false})
+	s.click("diff" + m1)
+	s.click("diff" + m2)
 	a1, a2 := s.at("diffMode"+m1+"3"), s.at("diffMode"+m2+"3")
+	reply := s.at("msgCopy" + id + "-4")
 	main := scaled(image.Pt(233, 0)).X
 	block := func(btn image.Rectangle, h int) image.Rectangle {
 		return sessRows(main, btn.Min.Y-scaled(image.Pt(0, 34)).Y, btn.Max.Y+scaled(image.Pt(0, h)).Y)
@@ -598,7 +607,7 @@ func sessDiffs(s *shooter) {
 		cut{"words", block(a1, 90), false},
 		cut{"split", block(a2, 120), false},
 		cut{"modes", around(union(s.at("diffMode"+m2+"0"), a2), 4), true},
-		cut{"write", sessRows(main, a2.Max.Y+scaled(image.Pt(0, 120)).Y, a2.Max.Y+scaled(image.Pt(0, 190)).Y), false})
+		cut{"write", sessRows(main, reply.Min.Y-scaled(image.Pt(0, 46)).Y, reply.Min.Y-scaled(image.Pt(0, 10)).Y), false}) // the last row over the reply
 	s.click("diffMode" + m2 + "1")
 	a2 = s.at("diffMode" + m2 + "3")
 	s.move(sessPt(10, 10))

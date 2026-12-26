@@ -2697,7 +2697,8 @@ func TestCoverMessages(t *testing.T) {
 	h.u.chats[c.ID][3].Edits = nil
 	h.u.chats[c.ID][3].Text = "Write  notes.md (12 lines)"
 	d := h.draw(image.Pt(480, 3000), func(gtx layout.Context) layout.Dimensions { return h.u.chatPane(gtx, c.ID, 480, false) })
-	if d.Size.Y == 0 || h.u.chatList.Position.Count != 6 {
+	// the shell, "Tools called" (folded over its three), the peer, the error
+	if d.Size.Y == 0 || h.u.chatList.Position.Count != 4 {
 		t.Fatalf("drew %v, %d entries", d.Size, h.u.chatList.Position.Count)
 	}
 }

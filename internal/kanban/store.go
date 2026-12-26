@@ -75,8 +75,8 @@ func Private(dir string) {
 
 // ChatMsg is one entry of a card's conversation.
 type ChatMsg struct {
-	Who    string    `json:"who"`            // you, claude, tool, error
-	Name   string    `json:"name,omitempty"` // lead: the department lead's name
+	Who    string    `json:"who"`            // you, claude, tool, agent (a subagent's final answer), error
+	Name   string    `json:"name,omitempty"` // lead: the department lead's name; agent, a tool with a Brief: the subagent's; you: "answer" to a request of Claude's
 	Text   string    `json:"text"`
 	At     time.Time `json:"at"`
 	Cmd    string    `json:"cmd,omitempty"`    // tool: a shell command, whole
@@ -85,6 +85,28 @@ type ChatMsg struct {
 	Edits  []Edit    `json:"edits,omitempty"`  // tool: an Edit's changes
 	Lines  int       `json:"lines,omitempty"`  // tool: a Write's lines and bytes
 	Bytes  int       `json:"bytes,omitempty"`
+	Tool   string    `json:"tool,omitempty"`  // tool: the use's id, which its outcome names
+	Brief  string    `json:"brief,omitempty"` // tool: what an Agent or SendMessage use told the subagent
+	// A tool's outcome, once it ends: whether it failed and the seconds it
+	// took. On disk it is a line of its own (toolDone), as the file only grows.
+	Done   bool `json:"done,omitempty"`
+	Failed bool `json:"failed,omitempty"`
+	Secs   int  `json:"secs,omitempty"`
+}
+
+// toolDone is the Who of a tool's outcome in a conversation file.
+const toolDone = "done"
+
+// EndTool marks the latest use of tool in msgs as ended at, and returns the
+// line that keeps it in the conversation file; false if there is none open.
+func EndTool(msgs []ChatMsg, tool string, failed bool, at time.Time) (ChatMsg, bool) {
+	for i := len(msgs) - 1; i >= 0 && tool != ""; i-- {
+		if m := &msgs[i]; m.Tool == tool && !m.Done {
+			m.Done, m.Failed, m.Secs = true, failed, max(int(at.Sub(m.At).Seconds()), 0)
+			return ChatMsg{Who: toolDone, Tool: tool, Failed: failed, At: at}, true
+		}
+	}
+	return ChatMsg{}, false
 }
 
 // Edit is one change of an Edit tool use: Old replaced by New.
@@ -125,6 +147,10 @@ func LoadChat(path string) []ChatMsg {
 	for _, l := range strings.Split(string(data), "\n") {
 		var m ChatMsg
 		if json.Unmarshal([]byte(l), &m) == nil {
+			if m.Who == toolDone {
+				EndTool(out, m.Tool, m.Failed, m.At)
+				continue
+			}
 			out = append(out, m)
 		}
 	}

@@ -295,3 +295,18 @@ func TestSessionID(t *testing.T) {
 		t.Fatal("transcript not found")
 	}
 }
+
+// TestParseBrief: what Claude tells a subagent, starting it (Task: the
+// tool's older name) or resuming it.
+func TestParseBrief(t *testing.T) {
+	for in, want := range map[string]Event{
+		`"name":"Agent","input":{"subagent_type":"Explore","prompt":"Look."}`: {Agent: "Explore", Brief: "Look."},
+		`"name":"Task","input":{"prompt":"Look."}`:                            {Brief: "Look."},
+		`"name":"SendMessage","input":{"to":"a1","message":"More."}`:          {To: "a1", Brief: "More."},
+	} {
+		e := Parse([]byte(`{"type":"assistant","message":{"content":[{"type":"tool_use","id":"t",` + in + `}]}}`))
+		if len(e) != 1 || e[0].Agent != want.Agent || e[0].Brief != want.Brief || e[0].To != want.To {
+			t.Errorf("%s: %+v", in, e)
+		}
+	}
+}

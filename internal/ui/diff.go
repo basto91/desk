@@ -358,14 +358,8 @@ func (u *ui) diffOf(id string, m kanban.ChatMsg) []diffLine {
 	return d
 }
 
-// diffBlock is an Edit's change: the file, its +/- count and the view
-// switch (Auto · Unified · Split · Words), then the rows over their code's
-// highlighting; long ones fold at diffFold rows. Open in workspace shows
-// it in card's workspace (after the frame: it changes the view).
-func (u *ui) diffBlock(gtx layout.Context, card, id string, m kanban.ChatMsg) layout.Dimensions {
-	k := u.k
-	lines := u.diffOf(id, m)
-	var add, del int
+// diffCount is how many lines a change adds and removes.
+func diffCount(lines []diffLine) (add, del int) {
 	for _, l := range lines {
 		switch l.op {
 		case '+':
@@ -374,6 +368,17 @@ func (u *ui) diffBlock(gtx layout.Context, card, id string, m kanban.ChatMsg) la
 			del++
 		}
 	}
+	return add, del
+}
+
+// diffBlock is an Edit's change: the file, its +/- count and the view
+// switch (Auto · Unified · Split · Words), then the rows over their code's
+// highlighting; long ones fold at diffFold rows. Open in workspace shows
+// it in card's workspace (after the frame: it changes the view).
+func (u *ui) diffBlock(gtx layout.Context, card, id string, m kanban.ChatMsg) layout.Dimensions {
+	k := u.k
+	lines := u.diffOf(id, m)
+	add, del := diffCount(lines)
 	lang := filepath.Base(m.Path)
 	mode := u.diffMode[id]
 	wide := gtx.Constraints.Max.X >= gtx.Dp(640)
@@ -616,6 +621,11 @@ func (u *ui) diffSide(gtx layout.Context, x, w int, cs []cell, sign string, sc, 
 	return h
 }
 
+// isWrite reports whether tool m is a Write: a file whole, no change to show.
+func isWrite(m kanban.ChatMsg) bool {
+	return len(m.Edits) == 0 && m.Path != "" && strings.HasPrefix(m.Text, "Write")
+}
+
 // wrote is a Write's line: its size, not its text.
 func wrote(m kanban.ChatMsg) string {
 	size := fmt.Sprintf("%d B", m.Bytes)
@@ -625,5 +635,5 @@ func wrote(m kanban.ChatMsg) string {
 	case m.Bytes >= 1<<10:
 		size = fmt.Sprintf("%.1f KB", float64(m.Bytes)/(1<<10))
 	}
-	return fmt.Sprintf("Wrote %s with %d lines · %s", filepath.Base(m.Path), m.Lines, size)
+	return fmt.Sprintf("%d lines · %s", m.Lines, size)
 }

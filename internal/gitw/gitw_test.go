@@ -73,7 +73,8 @@ func TestWorktreeFlow(t *testing.T) {
 	if r, _ := Root(filepath.Join(wt)); r != wt {
 		t.Fatalf("root %s", r)
 	}
-	if m, _ := Main(wt); m != clone {
+	real, _ := filepath.EvalSymlinks(clone) // Main is git's path: macOS's /var is /private/var
+	if m, _ := Main(wt); m != real {
 		t.Fatalf("main %s", m)
 	}
 
@@ -175,6 +176,38 @@ func TestNoOrigin(t *testing.T) {
 	}
 	if _, err := Origin(clone); err == nil {
 		t.Fatal("an origin without one")
+	}
+}
+
+// TestRootThroughLink: a repository reached through a symlink has its top
+// on that path, from the top or a folder in it, so a path made from both
+// stays there; a link that isn't the way down to dir gets git's top.
+func TestRootThroughLink(t *testing.T) {
+	clone, _ := repo(t)
+	link := filepath.Join(t.TempDir(), "code")
+	if err := os.Symlink(clone, link); err != nil {
+		t.Skip("no symlinks here:", err)
+	}
+	os.MkdirAll(filepath.Join(clone, "svc", "api"), 0o755)
+	for _, dir := range []string{link, filepath.Join(link, "svc", "api")} {
+		if r, err := Root(dir); err != nil || r != link {
+			t.Errorf("root of %s: %s %v", dir, r, err)
+		}
+	}
+	api := filepath.Join(link, "svc", "api")
+	r, _ := Root(api)
+	if rel, err := filepath.Rel(r, api); err != nil || rel != filepath.Join("svc", "api") { // a card's folder inside its worktree
+		t.Errorf("rel of %s from %s: %s %v", api, r, rel, err)
+	}
+	real, _ := filepath.EvalSymlinks(clone)
+	t.Chdir(link)
+	if r, _ := Root("."); r != real {
+		t.Errorf("root of . : %s, want %s", r, real)
+	}
+	inner := filepath.Join(clone, "short")
+	os.Symlink(filepath.Join(clone, "svc", "api"), inner)
+	if r, _ := Root(inner); r != real {
+		t.Errorf("root through an inner link: %s, want %s", r, real)
 	}
 }
 

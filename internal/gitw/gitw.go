@@ -43,7 +43,28 @@ func runFor(d time.Duration, dir string, args ...string) (string, error) {
 }
 
 // Root is the top of the repository dir is in (a worktree's own top).
-func Root(dir string) (string, error) { return run(dir, "rev-parse", "--show-toplevel") }
+// It's dir's own path cut to the top when that is the same folder, since
+// git's has the symlinks resolved (macOS's /var is /private/var) and a path
+// made from both would point nowhere.
+func Root(dir string) (string, error) {
+	out, err := run(dir, "rev-parse", "--show-toplevel", "--show-prefix")
+	if err != nil {
+		return "", err
+	}
+	top, prefix, _ := strings.Cut(out, "\n")
+	up := filepath.Clean(dir)
+	if p := strings.Trim(prefix, "/"); p != "" {
+		for range strings.Count(p, "/") + 1 {
+			up = filepath.Dir(up)
+		}
+	}
+	if a, err := os.Stat(up); err == nil && filepath.IsAbs(up) {
+		if b, err := os.Stat(top); err == nil && os.SameFile(a, b) {
+			return up, nil
+		}
+	}
+	return top, nil
+}
 
 // Main is the main checkout of the repository dir is in, a worktree's
 // too: where its base branch is checked out.

@@ -72,6 +72,18 @@ func (u *ui) sayMsg(id string, m kanban.ChatMsg) {
 	}
 }
 
+// toolEnded keeps how a tool use of card id's session ended, in memory and
+// on disk.
+func (u *ui) toolEnded(id, tool string, failed bool) {
+	line, ok := kanban.EndTool(u.chat(id), tool, failed, time.Now())
+	if !ok {
+		return
+	}
+	if err := kanban.AppendChat(u.chatFile(id), line); err != nil {
+		u.showToast("Chat not saved: "+err.Error(), true)
+	}
+}
+
 // moveTo puts card id in the column titled t, if there is one and it isn't
 // there already.
 func (u *ui) moveTo(id, t string) {
@@ -510,7 +522,11 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 		if e.To != "" {
 			u.resume(id, e.To, e.ToolID, e.Text)
 		}
-		u.sayMsg(id, toolMsg(e))
+		m := toolMsg(e)
+		if t := u.findTask(id, e.To, ""); t != nil { // a SendMessage: to whom
+			m.Name = t.who()
+		}
+		u.sayMsg(id, m)
 		c.Note = e.Text // working: what on
 	case claude.KindAsk:
 		if line := ticketAsk(e.Ask); line != "" {
@@ -555,6 +571,9 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 		if t := u.findTask(id, "", e.Parent); t != nil && e.Parent != "" {
 			delete(t.pending, e.ToolID)
 			t.act = time.Now()
+			kanban.EndTool(t.msgs, e.ToolID, e.Error, t.act)
+		} else if e.Parent == "" {
+			u.toolEnded(id, e.ToolID, e.Error)
 		}
 		return // nothing on the card changed
 	case claude.KindUsage:
@@ -676,7 +695,10 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 // toolMsg is a tool use as the conversation keeps it: its line, and a
 // shell command's text and description, or a file change's diff or size.
 func toolMsg(e claude.Event) kanban.ChatMsg {
-	m := kanban.ChatMsg{Who: "tool", Text: e.Text, Cmd: e.Cmd, Detail: e.Detail, Path: e.Path, Lines: e.Lines, Bytes: e.Bytes}
+	m := kanban.ChatMsg{Who: "tool", Text: e.Text, Cmd: e.Cmd, Detail: e.Detail, Path: e.Path, Lines: e.Lines, Bytes: e.Bytes, Tool: e.ToolID, Brief: e.Brief}
+	if e.Brief != "" {
+		m.Name = cmp.Or(e.Agent, "subagent")
+	}
 	for _, x := range e.Edits {
 		m.Edits = append(m.Edits, kanban.Edit(x))
 	}

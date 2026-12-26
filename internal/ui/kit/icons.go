@@ -27,6 +27,16 @@ func Icon(sz unit.Dp, c color.NRGBA, draw IconPath) layout.Widget {
 	}
 }
 
+// page is a sheet with its corner folded.
+func page(p *clip.Path, s float32) {
+	p.MoveTo(f32.Pt(s*.2, s*.1))
+	p.LineTo(f32.Pt(s*.6, s*.1))
+	p.LineTo(f32.Pt(s*.8, s*.3))
+	p.LineTo(f32.Pt(s*.8, s*.9))
+	p.LineTo(f32.Pt(s*.2, s*.9))
+	p.Close()
+}
+
 func RectPath(p *clip.Path, x0, y0, x1, y1 float32) {
 	p.MoveTo(f32.Pt(x0, y0))
 	p.LineTo(f32.Pt(x1, y0))
@@ -101,6 +111,63 @@ var (
 		p.LineTo(f32.Pt(s*.1, s*.5))
 		p.LineTo(f32.Pt(s*.4, s*.4))
 		p.Close()
+	}
+	IcoRight IconPath = func(p *clip.Path, s float32) { // a chevron pointing right: folded
+		p.MoveTo(f32.Pt(s*.38, s*.22))
+		p.LineTo(f32.Pt(s*.66, s*.5))
+		p.LineTo(f32.Pt(s*.38, s*.78))
+	}
+	IcoDoc IconPath = func(p *clip.Path, s float32) { // a page with lines: read
+		page(p, s)
+		p.MoveTo(f32.Pt(s*.36, s*.52))
+		p.LineTo(f32.Pt(s*.64, s*.52))
+		p.MoveTo(f32.Pt(s*.36, s*.7))
+		p.LineTo(f32.Pt(s*.64, s*.7))
+	}
+	IcoDocNew IconPath = func(p *clip.Path, s float32) { // a page with a plus: written
+		page(p, s)
+		p.MoveTo(f32.Pt(s*.5, s*.46))
+		p.LineTo(f32.Pt(s*.5, s*.76))
+		p.MoveTo(f32.Pt(s*.35, s*.61))
+		p.LineTo(f32.Pt(s*.65, s*.61))
+	}
+	IcoTools IconPath = func(p *clip.Path, s float32) { // a wrench
+		p.MoveTo(f32.Pt(s*.62, s*.14))
+		p.LineTo(f32.Pt(s*.46, s*.3))
+		p.LineTo(f32.Pt(s*.48, s*.44))
+		p.LineTo(f32.Pt(s*.14, s*.78))
+		p.LineTo(f32.Pt(s*.24, s*.88))
+		p.LineTo(f32.Pt(s*.58, s*.54))
+		p.LineTo(f32.Pt(s*.72, s*.56))
+		p.LineTo(f32.Pt(s*.88, s*.4))
+		p.LineTo(f32.Pt(s*.7, s*.36))
+		p.LineTo(f32.Pt(s*.66, s*.32))
+		p.Close()
+	}
+	IcoSwap IconPath = func(p *clip.Path, s float32) { // arrows both ways: Claudes talking
+		p.MoveTo(f32.Pt(s*.14, s*.34))
+		p.LineTo(f32.Pt(s*.84, s*.34))
+		p.MoveTo(f32.Pt(s*.66, s*.16))
+		p.LineTo(f32.Pt(s*.84, s*.34))
+		p.MoveTo(f32.Pt(s*.86, s*.66))
+		p.LineTo(f32.Pt(s*.16, s*.66))
+		p.LineTo(f32.Pt(s*.34, s*.84))
+	}
+	IcoReply IconPath = func(p *clip.Path, s float32) { // an arrow coming back: an answer
+		p.MoveTo(f32.Pt(s*.36, s*.2))
+		p.LineTo(f32.Pt(s*.14, s*.42))
+		p.LineTo(f32.Pt(s*.36, s*.64))
+		p.MoveTo(f32.Pt(s*.14, s*.42))
+		p.LineTo(f32.Pt(s*.84, s*.42))
+		p.LineTo(f32.Pt(s*.84, s*.82))
+	}
+	IcoUser IconPath = func(p *clip.Path, s float32) { // head and shoulders: you
+		c := f32.Pt(s*.5, s*.32)
+		p.MoveTo(f32.Pt(c.X+s*.17, c.Y))
+		p.ArcTo(c, c, 6.2832)
+		p.MoveTo(f32.Pt(s*.16, s*.88))
+		p.QuadTo(f32.Pt(s*.18, s*.6), f32.Pt(s*.5, s*.6))
+		p.QuadTo(f32.Pt(s*.82, s*.6), f32.Pt(s*.84, s*.88))
 	}
 	IcoTerminal IconPath = func(p *clip.Path, s float32) {
 		RectPath(p, s*.1, s*.18, s*.9, s*.82)

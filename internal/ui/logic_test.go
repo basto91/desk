@@ -399,7 +399,7 @@ func TestPairLinesMany(t *testing.T) {
 // TestWrote: a Write's line, its size in the unit it reads best in.
 func TestWrote(t *testing.T) {
 	for b, want := range map[int]string{512: "512 B", 1023: "1023 B", 1024: "1.0 KB", 2048: "2.0 KB", 3 << 20: "3.0 MB"} {
-		if got := wrote(kanban.ChatMsg{Path: "/x/y/main.go", Lines: 7, Bytes: b}); got != "Wrote main.go with 7 lines · "+want {
+		if got := wrote(kanban.ChatMsg{Path: "/x/y/main.go", Lines: 7, Bytes: b}); got != "7 lines · "+want {
 			t.Errorf("%d: %q", b, got)
 		}
 	}
