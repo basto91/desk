@@ -3,7 +3,9 @@ package ui
 import (
 	"context"
 	"errors"
+	"image"
 	"os"
+	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -105,6 +107,24 @@ func TestUpdateNotMac(t *testing.T) {
 	h.frame()
 	if asked.Load() != 0 || h.u.upd.checking != 0 {
 		t.Fatalf("asked %d off macOS", asked.Load())
+	}
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "general"
+	h.frame()
+	if _, ok := h.seek("cfgUpdateCheck", image.Rectangle{Max: h.size}, h.frame); ok {
+		t.Fatal("General shows Check now off macOS")
+	}
+}
+
+// TestUpdateFileNoHome: without a state folder or a home, update.json is
+// under the working folder's .local/state, as the Telegram session is.
+func TestUpdateFileNoHome(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", "")
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "")
+	t.Chdir(t.TempDir())
+	if got, want := updFile(), filepath.Join(".local", "state", "desk", "update.json"); got != want {
+		t.Fatalf("%q, want %q", got, want)
 	}
 }
 
