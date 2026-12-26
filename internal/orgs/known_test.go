@@ -15,6 +15,8 @@ func TestKnown(t *testing.T) {
 		{false, "jira.0.token_env", true}, // the embedded Secret
 		{false, "jira.0.status.Done", true},
 		{false, "jira.0.projects.1", true},
+		{false, "jira.0.sync", true}, // a *bool
+		{false, "jira.0.sync.on", false},
 		{false, "vault.0.password.token", true},
 		{false, "servers.file", true},
 		{false, "jira.x.url", false},

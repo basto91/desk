@@ -263,6 +263,34 @@ func TestAdd(t *testing.T) {
 	}
 }
 
+// TestAddFails: a folder that can't be made, a .desk desk.toml can't be
+// written in, and a name a search folder higher up already gives are refused.
+func TestAddFails(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	work, other := t.TempDir(), t.TempDir()
+	t.Setenv("DESK_ROOT", work)
+	if err := SaveFolders([]Folder{{Path: work, Depth: 2}, {Path: other, Depth: 2}}); err != nil {
+		t.Fatal(err)
+	}
+	os.WriteFile(filepath.Join(work, "file"), nil, 0o600)
+	if _, err := Add(work, filepath.Join(work, "file")); err == nil {
+		t.Error("a file: added")
+	}
+	if os.Getuid() != 0 && runtime.GOOS != "windows" { // root writes anyway, and Windows ignores the mode
+		ro := filepath.Join(work, "Initech", DeskDir)
+		os.MkdirAll(ro, 0o755)
+		os.Chmod(ro, 0o500)
+		t.Cleanup(func() { os.Chmod(ro, 0o700) })
+		if _, err := Add(work, filepath.Join(work, "Initech")); err == nil {
+			t.Error("a read-only .desk: added")
+		}
+	}
+	os.MkdirAll(filepath.Join(work, "Globex", DeskDir), 0o755)
+	if _, err := Add(work, filepath.Join(other, "Globex")); err == nil {
+		t.Error("a second Globex: added")
+	}
+}
+
 // TestAdopt: the skipped subfolders the board has cards of get a .desk,
 // and are organizations again; the others stay skipped.
 func TestAdopt(t *testing.T) {
