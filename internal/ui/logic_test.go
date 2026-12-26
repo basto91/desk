@@ -1141,8 +1141,8 @@ func TestDeliverPaths(t *testing.T) {
 	if !strings.Contains(fake.opts.System, claude.AlertSnooze) || !strings.Contains(fake.opts.System, claude.CardTools(false)) {
 		t.Fatalf("system %q", fake.opts.System)
 	}
-	if !fake.opts.Strict || !fake.opts.Artifact || !slices.Contains(fake.opts.Env, "CLAUDE_CODE_AUTO_COMPACT_WINDOW=400k") {
-		t.Fatalf("a card's session: only desk's MCP, Artifact, compacting at 400k: %+v", fake.opts)
+	if !fake.opts.Strict || !fake.opts.Artifact || !slices.Contains(fake.opts.Env, "CLAUDE_CODE_AUTO_COMPACT_WINDOW=400000") {
+		t.Fatalf("a card's session: only desk's MCP, Artifact, compacting at 400000 tokens: %+v", fake.opts)
 	}
 	if col, _ := h.u.b.Find(id); col != h.u.b.Column("In progress") || card().Status != kanban.StatusWorking || card().Last != "hi" {
 		t.Fatalf("after send %+v", card())
