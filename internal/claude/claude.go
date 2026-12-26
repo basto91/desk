@@ -809,12 +809,6 @@ func SessionExists(home, org, id string) bool {
 	if id == "" {
 		return false
 	}
-	base := filepath.Join(home, ".claude")
-	if p := filepath.Join(home, "Secure", "Claudes", org); org != "" {
-		if fi, err := os.Stat(p); err == nil && fi.IsDir() && os.Getenv("CLAUDE_PROFILE") == "" {
-			base = p
-		}
-	}
-	m, _ := filepath.Glob(filepath.Join(base, "projects", "*", id+".jsonl"))
+	m, _ := filepath.Glob(filepath.Join(projectsDir(home, org), "*", id+".jsonl"))
 	return len(m) > 0
 }

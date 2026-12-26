@@ -73,6 +73,9 @@ func TestWorktreeFlow(t *testing.T) {
 	if r, _ := Root(filepath.Join(wt)); r != wt {
 		t.Fatalf("root %s", r)
 	}
+	if b := Branch(wt); b != "desk-7" {
+		t.Fatalf("branch %q", b)
+	}
 	real, _ := filepath.EvalSymlinks(clone) // Main is git's path: macOS's /var is /private/var
 	if m, _ := Main(wt); m != real {
 		t.Fatalf("main %s", m)
@@ -226,6 +229,9 @@ func TestNotARepo(t *testing.T) {
 	}
 	if _, err := Files(dir, "main", 5); err == nil {
 		t.Fatal("files")
+	}
+	if Branch(dir) != "" {
+		t.Fatal("branch")
 	}
 	if Merge(dir, "x", "main") == nil || RemoveWorktree(dir, "x") == nil {
 		t.Fatal("merge/remove")
