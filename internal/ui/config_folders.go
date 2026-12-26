@@ -122,8 +122,10 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveUserMCP(d.langs.on["user_mcp"])
 	}
-	if err == nil && d.langs.edited() {
-		err = orgs.SaveUpdateCheck(d.langs.on["updates"])
+	if on := d.langs.on["updates"]; err == nil && d.langs.edited() && on != orgs.UpdateCheck() {
+		if err = orgs.SaveUpdateCheck(on); err == nil {
+			u.updateToggled(on)
+		}
 	}
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveIDE(orgs.IDE{Zed: d.langs.on["zed"]})

@@ -108,7 +108,7 @@ func (u *ui) updateCheck(manual bool) {
 }
 
 // updateGot takes a check's answer on the UI goroutine: a newer release is
-// notified once.
+// notified once, unless Check now found it.
 func (u *ui) updateGot(rel update.Release, err error, manual bool) {
 	s := &u.upd
 	s.checking--
@@ -118,12 +118,25 @@ func (u *ui) updateGot(rel update.Release, err error, manual bool) {
 		}
 		return
 	}
+	s.err = ""
 	s.rel, s.newer = rel, update.Newer(Version, rel.Tag)
 	if s.newer && s.seen.Notified != rel.Tag {
 		s.seen.Notified = rel.Tag
 		s.seen.save()
-		desktopNotify("desk "+rel.Tag+" is available", "Its release page is a click away on desk's toolbar.")
+		if !manual { // Check now's answer is on its own line already
+			desktopNotify("desk "+rel.Tag+" is available", "Its release page is a click away on desk's toolbar.")
+		}
 	}
+}
+
+// updateToggled follows Settings' switch once saved: off hides the chip,
+// on asks at once rather than at the next tick.
+func (u *ui) updateToggled(on bool) {
+	if !on {
+		u.upd.newer = false
+		return
+	}
+	u.updateCheck(false)
 }
 
 // updateChipShown is whether the toolbar shows the chip.

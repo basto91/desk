@@ -161,7 +161,7 @@ func TestUpdateChip(t *testing.T) {
 // what it found, and the switch saved off turns the check off.
 func TestUpdateSettings(t *testing.T) {
 	h := newHarness(t)
-	_, asked, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
+	notes, asked, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
 	h.u.openConfig(cfgFolders)
 	h.u.cfg.set.sub[cfgFolders] = "general"
 	h.frame()
@@ -169,6 +169,9 @@ func TestUpdateSettings(t *testing.T) {
 	h.pumpUntil("Check now", func() bool { return asked.Load() == 1 && h.u.upd.checking == 0 })
 	if got := h.u.updateLine(); got != "desk 2026.12.08 · 2026.12.20 available" {
 		t.Fatalf("line %q", got)
+	}
+	if len(*notes) != 0 || h.u.upd.seen.Notified != "2026.12.20" {
+		t.Fatalf("Check now notified %v, seen %+v", *notes, h.u.upd.seen) // the line says it: no notification, none later either
 	}
 	h.u.upd.rel, h.u.upd.newer = update.Release{Tag: "2026.12.08"}, false
 	if got := h.u.updateLine(); got != "desk 2026.12.08 · up to date" {
@@ -191,5 +194,52 @@ func TestUpdateSettings(t *testing.T) {
 	h.u.saveConfig()            // Settings' Save
 	if orgs.UpdateCheck() {
 		t.Fatal("saved off, still on")
+	}
+}
+
+// TestUpdateErrCleared: Check now's failure goes once a later check answers.
+func TestUpdateErrCleared(t *testing.T) {
+	h := newHarness(t)
+	fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.upd.checking = 2
+	h.u.updateGot(update.Release{}, errors.New("offline"), true)
+	h.u.updateGot(rel20, nil, false)
+	if h.u.upd.err != "" || h.u.updateLine() != "desk 2026.12.08 · 2026.12.20 available" {
+		t.Fatalf("err %q, line %q", h.u.upd.err, h.u.updateLine())
+	}
+}
+
+// TestUpdateToggle: saving the switch off hides the chip at once; on again
+// checks at once, not at the next tick; a Save that leaves it alone asks nothing.
+func TestUpdateToggle(t *testing.T) {
+	h := newHarness(t)
+	_, asked, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.updateStart()
+	h.pumpUntil("the check", func() bool { return h.u.upd.checking == 0 })
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "general"
+	h.frame()
+	h.clickButton("cfgUpdates")
+	h.u.saveConfig()
+	if h.u.updateChipShown() || orgs.UpdateCheck() {
+		t.Fatalf("off: chip %v, check %v", h.u.updateChipShown(), orgs.UpdateCheck())
+	}
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "general"
+	h.frame()
+	h.clickButton("cfgUpdates")
+	h.u.saveConfig()
+	h.pumpUntil("the check on again", func() bool { return asked.Load() == 2 && h.u.upd.checking == 0 })
+	if !h.u.updateChipShown() {
+		t.Fatal("on again: no chip")
+	}
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "general"
+	h.frame()
+	h.u.cfg.langs.ed("card").SetText("Spanish") // another General field
+	h.u.saveConfig()
+	h.frame()
+	if asked.Load() != 2 {
+		t.Fatalf("a Save without the switch asked again: %d", asked.Load())
 	}
 }
