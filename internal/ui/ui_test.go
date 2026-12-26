@@ -25,6 +25,7 @@ import (
 	"gioui.org/op"
 	"gioui.org/unit"
 
+	"github.com/lfdominguez/desk/internal/bin"
 	"github.com/lfdominguez/desk/internal/claude"
 	"github.com/lfdominguez/desk/internal/infra"
 	"github.com/lfdominguez/desk/internal/kanban"
@@ -61,6 +62,8 @@ func newHarness(t *testing.T) *harness {
 		t.Setenv(map[bool]string{true: "USERPROFILE", false: "HOME"}[onWindows], t.TempDir())
 	}
 	fakeBin(t, "claude", "exit 0") // a terminal's command needs one on PATH; never the machine's
+	binDir := filepath.Join(t.TempDir(), "bin")
+	desksBin = func() bin.Bin { return bin.Bin{Dir: binDir} } // never the user's bin
 	assigned = func(context.Context, orgs.Config) ([]links.Ticket, error) { return nil, nil }
 	nagiosAlerts = func(context.Context, orgs.Config) ([]links.Alert, error) { return nil, nil }
 	planLimits = func(context.Context, string, string) ([]claude.Limit, error) { return nil, nil }

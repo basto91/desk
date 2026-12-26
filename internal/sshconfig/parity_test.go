@@ -27,8 +27,8 @@ func sshBinary(t *testing.T) {
 		t.Skip("no ssh on PATH")
 	}
 	out, _ := exec.Command("ssh", "-V").CombinedOutput()
-	if !strings.HasPrefix(string(out), "OpenSSH_10.") {
-		t.Skipf("ssh isn't OpenSSH 10: %s", out)
+	if !strings.HasPrefix(string(out), "OpenSSH_10.5") { // the release ported: others differ in defaults and keywords
+		t.Skipf("ssh isn't OpenSSH 10.5: %s", out)
 	}
 }
 

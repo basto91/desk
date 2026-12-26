@@ -76,6 +76,12 @@ func Main(dir string) (string, error) {
 	return filepath.Dir(common), nil
 }
 
+// Branch is the branch checked out in dir, "" detached or not a repository.
+func Branch(dir string) string {
+	b, _ := run(dir, "branch", "--show-current")
+	return b
+}
+
 // DefaultBranch is the repository's default branch: origin's HEAD, else
 // main or master, else the branch checked out.
 func DefaultBranch(root string) string {

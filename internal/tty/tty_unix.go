@@ -15,6 +15,7 @@ import (
 type PTY struct {
 	f *os.File
 	p *os.Process
+	q Queue
 }
 
 // Start runs cmd in a w×h pseudo-terminal, as its controlling terminal.
@@ -23,11 +24,11 @@ func Start(cmd *exec.Cmd, w, h int) (*PTY, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &PTY{f, cmd.Process}, nil
+	return &PTY{f: f, p: cmd.Process}, nil
 }
 
 func (p *PTY) Read(b []byte) (int, error)  { return p.f.Read(b) }
-func (p *PTY) Write(b []byte) (int, error) { return p.f.Write(b) }
+func (p *PTY) write(b []byte) (int, error) { return p.f.Write(b) }
 
 // Resize tells the program its terminal is now w×h (SIGWINCH).
 func (p *PTY) Resize(w, h int) {

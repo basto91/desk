@@ -17,6 +17,7 @@ type PTY struct {
 	p       *os.Process
 	st      *os.ProcessState
 	done    chan struct{} // closed once the program ended (st set)
+	q       Queue
 
 	mu  sync.Mutex
 	hpc windows.Handle // 0 once closed
@@ -148,7 +149,7 @@ func envBlock(env []string) *uint16 {
 func coord(w, h int) windows.Coord { return windows.Coord{X: int16(w), Y: int16(h)} }
 
 func (p *PTY) Read(b []byte) (int, error)  { return p.out.Read(b) }
-func (p *PTY) Write(b []byte) (int, error) { return p.in.Write(b) }
+func (p *PTY) write(b []byte) (int, error) { return p.in.Write(b) }
 
 // Resize tells the program its console is now w×h.
 func (p *PTY) Resize(w, h int) {

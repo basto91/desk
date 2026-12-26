@@ -44,6 +44,7 @@ var deskParts = []cfgPart{
 	{"folders", "Search folders", "The folders desk searches for organizations.", "folders depth only toml root organizations scan"},
 	{"telegram", "Telegram", "Desk Control: a bot for the cards that need you, and a group per organization with a topic per card.", "telegram phone bot token pair chat always notify account api folder group forum topic mirror desk control"},
 	{"diag", "Diagnostics", "Where desk reports its own crashes.", "diagnostics sentry dsn crash error freeze stall breadcrumbs logs metrics agent monitoring telemetry"},
+	{"bin", "Bin", "What desk removed, kept a while to restore before it goes for good.", "bin trash removed deleted restore organization days keep purge"},
 }
 
 // orgParts are an organization's parts, in the nav's order.
@@ -57,6 +58,10 @@ var orgParts = []cfgPart{
 	{"servers", "Servers", "Its servers file, the login message, and importing from Ásbrú.", "servers ssh asbru login message"},
 	{"me", "About me", "Who you are in this organization, for its Claudes.", "about me who am i role"},
 }
+
+// removePart is an organization's Remove: not in the nav, only behind its
+// pages' Remove organization button (cfgRemoveBtn).
+var removePart = cfgPart{"remove", "Remove", "Stop it being an organization: its .desk goes to desk's bin.", ""}
 
 // phoneKind, tgAcctKind and diagKind are settings.toml's [telegram] (the
 // bot, then the account for setup) and [sentry] as entries, drawn and
@@ -102,7 +107,7 @@ func (d *cfgDialog) page() string {
 
 // partOf is part key of page o.
 func partOf(o, key string) cfgPart {
-	ps := orgParts
+	ps := append(orgParts[:len(orgParts):len(orgParts)], removePart)
 	if o == cfgFolders {
 		ps = deskParts
 	}
@@ -148,12 +153,14 @@ func (u *ui) cfgShown() (title, sub string, body layout.Widget) {
 			body = u.cfgDiag
 		case "ide":
 			body = u.cfgIDE
+		case "bin":
+			body = u.cfgBin
 		}
 		return p.title, p.about, body
 	}
 	p := partOf(d.org, d.page())
 	bodies := map[string]layout.Widget{"accounts": u.cfgAccounts, "workflow": u.cfgOne(u.cfgWorkflow), "git": u.cfgOne(u.cfgGit),
-		"triggers": u.cfgTriggers, "models": u.cfgOne(u.cfgModels), "company": u.cfgOne(u.cfgCompany), "servers": u.cfgOne(u.cfgServers), "me": u.cfgOne(u.cfgMe)}
+		"triggers": u.cfgTriggers, "models": u.cfgOne(u.cfgModels), "company": u.cfgOne(u.cfgCompany), "servers": u.cfgOne(u.cfgServers), "me": u.cfgOne(u.cfgMe), "remove": u.cfgScroll(u.cfgRemove)} // Remove needs no desk.toml that reads
 	return d.org + " · " + p.title, strings.TrimSuffix(p.about, ".") + " · " + strings.Replace(d.file, u.home, "~", 1), bodies[p.key]
 }
 
@@ -169,14 +176,22 @@ func hasWords(q, hay string) bool {
 	return true
 }
 
-// cfgOne is a part alone on its page, scrolling.
+// cfgOne is a part alone on its page, scrolling, off while desk.toml
+// doesn't read.
 func (u *ui) cfgOne(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		d := u.cfg
 		if d.broken {
 			return layout.Inset{Top: 12}.Layout(gtx, u.k.Lbl("Fix the file by hand, then open the settings again.", 13, kit.CText3, kit.Sans))
 		}
-		return d.list.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		return u.cfgScroll(w)(gtx)
+	}
+}
+
+// cfgScroll is a part alone on its page, scrolling.
+func (u *ui) cfgScroll(w layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return u.cfg.list.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 			return layout.Inset{Bottom: 20}.Layout(gtx, w)
 		})
 	}

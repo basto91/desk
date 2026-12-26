@@ -290,7 +290,7 @@ func TestRemoteInfraPhoto(t *testing.T) {
 	button(t, p, "Allow")
 	shown = "$ export TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789"
 	ask(2)
-	if len(f.Calls("sendPhoto")) != 1 || !strings.Contains(posted(f)[len(posted(f))-1], "df -h <x>") {
+	if len(f.Calls("sendPhoto")) != 1 || !strings.Contains(lastPosted(f), "df -h <x>") {
 		t.Fatalf("a masked screen went as a picture: %d", len(f.Calls("sendPhoto")))
 	}
 }
@@ -382,7 +382,7 @@ func TestRemoteInfraResult(t *testing.T) {
 			{N: 3, Cmd: "systemctl restart nginx", Exit: 1, Dur: 1500 * time.Millisecond, Tail: "Job failed\npassword=hunter2"}}}}}})
 	top := h.topicOf(rmInfraKey("Acme"))
 	r := f.Last("sendRichMessage")
-	md := posted(f)[len(posted(f))-1]
+	md := lastPosted(f)
 	if len(top.Runs) != 0 || !strings.Contains(md, "❌ **exit 1** · 1.5s · `web1`") || !strings.Contains(md, "Job failed") || strings.Contains(md, "hunter2") ||
 		js(r["reply_parameters"]) != fmt.Sprintf(`{"allow_sending_without_reply":true,"message_id":%d}`, ask) {
 		t.Fatalf("result %v", r)
@@ -405,7 +405,7 @@ func TestRemoteInfraRunning(t *testing.T) {
 	h.u.infraStatus([]infra.TabStatus{{Org: "Acme", Name: "Acme", State: "working", Panes: []infra.PaneStatus{pane}}})
 	top := h.topicOf(rmInfraKey("Acme"))
 	r := f.Last("sendRichMessage")
-	if len(top.Runs) != 1 || top.Runs[0].Prog == 0 || !strings.Contains(posted(f)[len(posted(f))-1], "⏳ **Running** · 2m0s · `web1`") || fmt.Sprint(r["reply_parameters"]) == "<nil>" {
+	if len(top.Runs) != 1 || top.Runs[0].Prog == 0 || !strings.Contains(lastPosted(f), "⏳ **Running** · 2m0s · `web1`") || fmt.Sprint(r["reply_parameters"]) == "<nil>" {
 		t.Fatalf("progress %+v %v", top.Runs, r)
 	}
 	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "Stop")))
@@ -430,7 +430,7 @@ func TestRemoteInfraTurn(t *testing.T) {
 		Tools: []string{"read-only · pane 1 · df -h", "pane 1 · looking at the screen", "web1:/etc/hosts", "pane 1 · editing /etc/hosts", "pane 1 · noting: disk at 80%"},
 		Panes: []infra.PaneStatus{{Name: "web1", Ran: []infra.Ran{{N: 1, Cmd: "df -h", Exit: 0, Dur: time.Second, ByClaude: true}}}}}})
 	h.topicOf(rmInfraKey("Acme"))
-	last := posted(f)[len(posted(f))-1]
+	last := lastPosted(f)
 	for _, want := range []string{"All good.", "<summary>This turn: 1 command · 1 file · 1 note</summary>", "- `df -h` · web1 · ✓ 1s", "- ✏️ editing \\/etc\\/hosts", "- 📝 noting\\: disk at 80\\%"} {
 		if !strings.Contains(last, want) {
 			t.Fatalf("no %q in %s", want, last)

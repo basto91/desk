@@ -371,7 +371,7 @@ Here `me` is a table, not settings.toml's string: a `me = "…"` line makes the 
 ## settings.toml
 
 desk's own settings, not an organization's, are in `~/.config/desk/settings.toml`. desk's pages in **Settings** (General, IDE, Search folders, Telegram,
-Keyboard shortcuts, Diagnostics) edit them.
+Keyboard shortcuts, Diagnostics, Bin) edit them.
 
 | Key | Type | Default | What it does |
 |---|---|---|---|
@@ -387,6 +387,7 @@ Keyboard shortcuts, Diagnostics) edit them.
 | `[editor]` | table | | The [workspace](/sessions/workspace/)'s layout, for every card. desk writes it as you drag. |
 | `[telegram]` | table | none | Desk Control. The bot: `token`, `token_env` or `token_cmd` (its token), `chat_id` (the paired chat, the General chat; the first `/start` writes it) `always` (also while desk has the focus), `quiet` (hours like `22:00-07:00` when messages arrive without a sound), `redact` (a regexp masked besides the secrets desk knows) and `screen` (lets `/screen` show a terminal). Your account, for setup: `api_id`, `[telegram.api_hash]` (`token`, `token_env` or `token_cmd`), `phone_number`, `folder` (12 characters at most; "Desk Control"), `folder_id` (written by Set up). Per organization, `[telegram.orgs.<Org>]`: `mirror` (`notify`, `summary` or `full`; none: off), `alerts` (its new Nagios alerts post in its [Infra topic](/sessions/desk-control/#the-infra-topic) with Investigate), `quick` (a list of requests for its infra Claude, offered by `/quick` in the Infra topic), and its group (`chat_id`, `channel`, `access_hash`, written by Set up or `/link`). An older `[phone]` moves here. **Settings → Telegram** edits it. See [Your phone](/sessions/phone/). |
 | `[sentry]` | table | none | `dsn`: the Sentry project desk reports its own crashes to; `errors`, `stalls`, `breadcrumbs`, `logs`, `metrics`, `agents`: what else it sends, each off by default. **Settings → Diagnostics** edits it. See [Report to Sentry](/reference/troubleshooting/#report-to-sentry). |
+| `[bin] days` | int | `30` | How many days desk's bin keeps what was removed (a removed organization's `.desk`) before deleting it for good; `0` keeps it until you delete it. **Settings → Bin** edits it. See [Bin](/orgs/settings/#bin). |
 | `[keys]` | table | none | The shortcuts you changed, a shortcut's name to its key (`"board.new" = "Alt+B"`). **Settings → Keyboard shortcuts** writes it; see [Changing shortcuts](/reference/keys/#changing-shortcuts). |
 
 `[editor]`:

@@ -1,6 +1,9 @@
 package orgs
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // TestKnown: desk.toml's and settings.toml's keys, through lists, maps and
 // embedded tables; anything else isn't one.
@@ -31,5 +34,8 @@ func TestKnown(t *testing.T) {
 		if got := Known(x.settings, x.key); got != x.want {
 			t.Errorf("Known(%v, %q) = %v", x.settings, x.key, got)
 		}
+	}
+	if p := reflect.TypeFor[*Config](); !known(p, []string{"git", "worktrees"}) || known(p, []string{"x"}) {
+		t.Error("through a pointer")
 	}
 }

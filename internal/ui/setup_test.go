@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -276,5 +278,92 @@ func TestSetupDesk(t *testing.T) {
 	h.clickButton("float:pnSetup")
 	if len(fakes) != 2 || !strings.Contains(fakes[1].prompts[0], setupAsk) {
 		t.Fatalf("the button: %d claudes", len(fakes))
+	}
+}
+
+// TestSecretNotSaved: a desk.toml that doesn't read keeps the box open with
+// why; Show unmasks; Create token opens the account's own server.
+func TestSecretNotSaved(t *testing.T) {
+	h := newHarness(t)
+	opened := ""
+	replace(t, &openURL, func(s string) { opened = s })
+	h.orgToml("Acme", "[[github]]\nhost = \"git.example.com\"\n")
+	out := secretCall(h, `{"org":"Acme","key":"github.0","label":"GitHub"}`)
+	h.clickButton("float:secPage")
+	if !strings.HasPrefix(opened, "https://git.example.com/") {
+		t.Errorf("Create token opened %q", opened)
+	}
+	h.clickButton("float:secShow")
+	if h.u.secret.ed.Mask != 0 {
+		t.Error("Show left it masked")
+	}
+	h.clickButton("float:secSave") // nothing typed
+	if h.u.secret == nil || h.u.secret.err != "" {
+		t.Fatal("an empty secret was taken")
+	}
+	h.orgToml("Acme", "not toml =")
+	h.u.secret.ed.SetText("ghp_typed")
+	h.clickButton("float:secSave")
+	if h.u.secret == nil || h.u.secret.err == "" || !h.has("Not saved: "+h.u.secret.err) {
+		t.Fatal("a failed save closed the box or said nothing")
+	}
+	h.clickButton("float:secCancel")
+	if s := secretResult(h, out); !strings.HasPrefix(s, "Cancelled") {
+		t.Fatalf("told %q", s)
+	}
+}
+
+// TestSecretSignInFails: a sign-in that fails, or whose token can't be
+// saved, says so in the box, which stays open; its button then opens the
+// page the code goes on.
+func TestSecretSignInFails(t *testing.T) {
+	h := newHarness(t)
+	opened := ""
+	replace(t, &openURL, func(s string) { opened = s })
+	replace(t, &githubClientID, "client")
+	replace(t, &oauthStart, func(context.Context, links.OAuth) (links.Device, error) {
+		return links.Device{User: "ABCD-1234", URL: "https://github.com/login/device"}, nil
+	})
+	replace(t, &oauthWait, func(context.Context, links.OAuth, links.Device) (string, error) { return "", links.ErrDenied })
+	out := secretCall(h, `{"org":"Acme","key":"github.0","label":"GitHub"}`)
+	h.clickButton("float:secOAuth")
+	h.pumpUntil("the refusal", func() bool { return h.u.secret.oerr != "" })
+	h.frame()
+	if !h.has("Sign-in with GitHub failed: " + h.u.secret.oerr) {
+		t.Fatalf("not told: %q", h.u.secret.oerr)
+	}
+	h.clickButton("float:secOAuth")
+	if opened != "https://github.com/login/device" {
+		t.Errorf("opened %q", opened)
+	}
+	oauthWait = func(context.Context, links.OAuth, links.Device) (string, error) { return "gho_signed", nil }
+	h.orgToml("Acme", "not toml =")
+	h.u.secretSignIn(h.u.secret)
+	h.pumpUntil("the failed save", func() bool { return h.u.secret.oerr != "" })
+	h.clickButton("float:secCancel")
+	if s := secretResult(h, out); !strings.HasPrefix(s, "Cancelled") {
+		t.Fatalf("told %q", s)
+	}
+}
+
+// TestSetupStatusAccounts: every kind of account is named with where it
+// is, and search folders with their switches.
+func TestSetupStatusAccounts(t *testing.T) {
+	h := newHarness(t)
+	h.orgToml("Acme", "[[gitlab]]\nurl = \"https://gitlab.example.com\"\n[[linear]]\nworkspace = \"acme\"\n[[bitbucket]]\nworkspace = \"acme-bb\"\n"+
+		"[[nagios]]\nurl = \"https://nagios.example.com\"\ntoken_env = \"X\"\n[[vault]]\nname = \"main\"\nkind = \"bitwarden\"\n")
+	os.WriteFile(filepath.Join(h.u.root, "Acme", ".desk", "ssh_config"), []byte("Host web1\n  HostName 192.0.2.1\n"), 0o600)
+	os.MkdirAll(filepath.Join(h.u.root, "Initech"), 0o755)
+	orgs.List(h.u.root) // scans again
+	s, _ := h.tool("desk:", "setup_status", `{}`)
+	for _, want := range []string{"GitLab https://gitlab.example.com (no token)", "Linear acme (no token)", "Bitbucket acme-bb (no token)",
+		"Nagios https://nagios.example.com (token)", "vault main", "servers: 1 in ", "folders that could be one: Initech"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in\n%s", want, s)
+		}
+	}
+	orgs.SaveFolders([]orgs.Folder{{Path: h.u.root, Depth: 1, All: true, Root: true}})
+	if s, _ = h.tool("desk:", "setup_status", `{}`); !strings.Contains(s, "(depth 1, every subfolder, the folder is an org)") {
+		t.Errorf("search folder in\n%s", s)
 	}
 }

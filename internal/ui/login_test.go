@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -52,7 +53,8 @@ func TestSignInAgain(t *testing.T) {
 	script = []string{"exit:3"}
 	h.u.startSignIn(s, "Acme", func() { t.Fatal("a failed sign-in improved again") })
 	h.pumpUntil("the failure", func() bool { return h.u.login == nil })
-	if h.u.toast != "Sign-in didn't finish: try again" || !h.u.toastBad {
+	// on macOS the test binary, playing claude, prints a line of its own ("No app bundle.")
+	if !strings.HasPrefix(h.u.toast, "Sign-in didn't finish: ") || runtime.GOOS != "darwin" && !strings.HasSuffix(h.u.toast, ": try again") || !h.u.toastBad {
 		t.Fatalf("toast %q (bad %v)", h.u.toast, h.u.toastBad)
 	}
 

@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// TestMain runs the package's tests with bwrap's profiles, Linux's, on every
-// OS; TestNoBwrap turns macOS's on.
+// TestMain runs the package's tests with bwrap's profiles and walls, Linux's,
+// on every OS; TestNoBwrap and TestJailSeatbelt turn macOS's on.
 func TestMain(m *testing.M) {
 	if fakeMain() {
 		return
 	}
-	NoBwrap = false
+	NoBwrap, seatbelt = false, false
 	os.Exit(m.Run())
 }
 

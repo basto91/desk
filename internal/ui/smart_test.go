@@ -60,3 +60,32 @@ func TestSmartTitle(t *testing.T) {
 		t.Fatal("smartVal/smartVals")
 	}
 }
+
+// TestLinkFields: the links field splits at spaces, new lines and commas,
+// but a URL's own commas (a Grafana link's JSON) stay in it.
+func TestLinkFields(t *testing.T) {
+	grafana := `https://grafana.example.com/explore?left=%7B%22queries%22:%5B%7B%22refId%22:%22A%22,%22expr%22:%22up%22%7D%5D,%22range%22:%7B%7D%7D`
+	kibana := `https://kibana.example.com/app/discover#/?_a=(query:(query:'host:web1,service:API-500'))` // a key inside a part
+	for _, c := range []struct {
+		in   string
+		want []string
+	}{
+		{"", nil},
+		{"ABC-1, ABC-2\nhttps://a.example.com", []string{"ABC-1", "ABC-2", "https://a.example.com"}},
+		{"ABC-1,ABC-2,", []string{"ABC-1", "ABC-2"}},
+		{grafana, []string{grafana}},
+		{grafana + ",ABC-3", []string{grafana, "ABC-3"}},
+		{"https://a.example.com,https://b.example.com", []string{"https://a.example.com", "https://b.example.com"}},
+		{"https://a.example.com/p,HTTPS://b.example.com/x", []string{"https://a.example.com/p", "HTTPS://b.example.com/x"}},
+		{"https://a.example.com x,y", []string{"https://a.example.com", "x", "y"}},
+		{"notalink,more", []string{"notalink", "more"}},
+		{kibana, []string{kibana}},
+		{"https://grafana.example.com/d/x?var-a=1,,2", []string{"https://grafana.example.com/d/x?var-a=1,,2"}},
+		{"https://a.example.com/?u=1,next:https://b.example.com", []string{"https://a.example.com/?u=1,next:https://b.example.com"}},
+		{"https://a.example.com,,ABC-1,,", []string{"https://a.example.com", "ABC-1"}},
+	} {
+		if got := linkFields(c.in); !reflect.DeepEqual(got, c.want) {
+			t.Errorf("linkFields(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

@@ -157,6 +157,7 @@ func init() {
 		scene{"sess-full", sessFull},
 		scene{"sess-image", sessImage},
 		scene{"sess-adhoc", sessAdhoc},
+		scene{"sess-import", sessImport},
 		scene{"sess-desk", sessDesk},
 		scene{"sess-desk-float", sessDeskFloat},
 		scene{"sess-desk-secret", sessDeskSecret},
@@ -691,6 +692,23 @@ func sessImage(s *shooter) {
 	s.move(sessPt(10, 10))
 	s.settle()
 	s.shot("sess-image", cut{"composer", sessRows(sessPanelX, x.Min.Y-scaled(image.Pt(0, 16)).Y, send.Max.Y+scaled(image.Pt(0, 12)).Y), false})
+}
+
+// sessImport is Import Claude Code session's palette: sessions started
+// outside desk in the demo's folders, newest first.
+func sessImport(s *shooter) {
+	now := time.Now()
+	for i, x := range []struct{ dir, title, prompt string }{
+		{"Acme/api", "Rate limit the login endpoint", "Add rate limiting to POST /login"},
+		{"Globex/billing", "Invoice totals off by a cent", "Why are some invoice totals off by a cent?"},
+		{"Acme/web", "Dark mode for the settings page", "Make the settings page follow dark mode"},
+	} {
+		writeTranscript(s.t, s.u.home, fmt.Sprintf("demo-%d", i), filepath.Join(s.u.root, filepath.FromSlash(x.dir)), x.title, x.prompt, now.Add(-time.Duration(i*i*40)*time.Minute))
+	}
+	s.u.openImport()
+	s.wait("the sessions read", time.Minute, func() bool { return s.u.pal.read })
+	s.settle()
+	s.shot("sess-import", cut{"box", dp(444, 78, 1156, 420), false})
 }
 
 // sessAdhoc is an ad-hoc session: Ctrl+Shift+N's palette asking which

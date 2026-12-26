@@ -54,7 +54,7 @@ func TestRemoteDrawings(t *testing.T) {
 	f := remoteOn(t, h, "full")
 	h.u.orgList = []string{"Acme", "Globex"}
 	h.ask(f, "/drawings")
-	if !strings.Contains(posted(f)[len(posted(f))-1], "No drawings yet") {
+	if !strings.Contains(lastPosted(f), "No drawings yet") {
 		t.Fatal(posted(f))
 	}
 	if !strings.Contains(h.ask(f, "/drawings Nope"), "no organization called Nope") {
@@ -93,7 +93,7 @@ func TestRemoteDrawings(t *testing.T) {
 	os.WriteFile(filepath.Join(h.u.drawingsDir("Acme"), "Flow.excalidraw"), []byte("not json"), 0o644)
 	delete(h.u.draws, filepath.Join(h.u.drawingsDir("Acme"), "Flow.excalidraw"))
 	h.u.tgDrawing(42, 0, filepath.Join(h.u.drawingsDir("Acme"), "Flow.excalidraw"))
-	h.pumpUntil("refused", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Couldn") })
+	h.pumpUntil("refused", func() bool { return strings.Contains(lastPosted(f), "Couldn") })
 }
 
 // TestRemoteSuggest: a Claude's drawing suggestion comes as its after, a
@@ -194,7 +194,7 @@ func TestRemoteReview(t *testing.T) {
 
 	h.u.phoneUpdate(groupMsg(42, tp.Thread, "/review"))
 	h.pumpUntil("the diff", func() bool { return f.Last("sendDocument") != nil })
-	md := posted(f)[len(posted(f))-1]
+	md := lastPosted(f)
 	for _, s := range []string{"1 commit ahead, 0 behind", "1 change not committed", "Add two", "`a.txt` \\+1 −0", "`bin` binary"} {
 		if !strings.Contains(md, s) {
 			t.Fatalf("no %q in %q", s, md)
@@ -206,9 +206,9 @@ func TestRemoteReview(t *testing.T) {
 	os.Remove(filepath.Join(wt, "bin"))
 
 	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "Push")))
-	h.pumpUntil("asked again", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Push `") })
+	h.pumpUntil("asked again", func() bool { return strings.Contains(lastPosted(f), "Push `") })
 	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "Push")))
-	h.pumpUntil("pushed", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "pushed") })
+	h.pumpUntil("pushed", func() bool { return strings.Contains(lastPosted(f), "pushed") })
 	if b := git(t, origin, "branch", "--list", strings.ToLower(c.Key())); b == "" {
 		t.Fatal("not pushed")
 	}
@@ -217,9 +217,9 @@ func TestRemoteReview(t *testing.T) {
 	h.u.tgReview(42, 0, c.ID)
 	h.pumpUntil("again", func() bool { return len(posted(f)) > n })
 	h.u.phoneUpdate(dmPress(buttonData(t, f, "Merge")))
-	h.pumpUntil("asked", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Merge `") })
+	h.pumpUntil("asked", func() bool { return strings.Contains(lastPosted(f), "Merge `") })
 	h.u.phoneUpdate(dmPress(buttonData(t, f, "Merge")))
-	h.pumpUntil("merged", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "merged into main") })
+	h.pumpUntil("merged", func() bool { return strings.Contains(lastPosted(f), "merged into main") })
 	if col, _ := h.u.b.Find(c.ID); h.u.b.Columns[col].Title != "Done" {
 		t.Fatal("not in Done")
 	}
@@ -262,7 +262,7 @@ func TestRemoteConfirmRefusals(t *testing.T) {
 	}
 	h.u.phoneUpdate(dmPress(buttonData(t, f, "Cancel")))
 	h.u.phoneUpdate(dmPress(buttonData(t, f, "Open PR")))
-	h.pumpUntil("refused", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Not now") })
+	h.pumpUntil("refused", func() bool { return strings.Contains(lastPosted(f), "Not now") })
 }
 
 // TestRvText: a branch not merged, with several commits and more files
@@ -323,7 +323,7 @@ func TestRemoteRework(t *testing.T) {
 	h.pumpUntil("the picture", func() bool { return f.Last("sendPhoto") != nil })
 	h.u.phoneUpdate(dmPress(markupData(t, f.Last("sendPhoto"), "Rework")))
 	h.pumpUntil("asked", func() bool {
-		return len(posted(f)) > 0 && strings.Contains(posted(f)[len(posted(f))-1], "Your next message here goes back")
+		return len(posted(f)) > 0 && strings.Contains(lastPosted(f), "Your next message here goes back")
 	})
 	h.u.phoneUpdate(dm("smaller, please"))
 	h.pumpUntil("sent back", func() bool { return strings.Contains(strings.Join(posted(f), "\n"), "Sent back to") })

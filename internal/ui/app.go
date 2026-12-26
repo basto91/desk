@@ -336,6 +336,7 @@ func Run(b *kanban.Board, path string) error {
 	if u.zedOn.Load() {
 		go u.zedSetup()
 	}
+	go purgeBin(nil) // runs as long as desk
 	defer u.startPhone()()
 	files := explorer.NewExplorer(u.w)
 	pickFile = func(exts ...string) (io.ReadCloser, error) {

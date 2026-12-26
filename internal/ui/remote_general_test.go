@@ -236,7 +236,7 @@ func TestGeneralCards(t *testing.T) {
 	}
 	data = buttonData(t, f, "Globex")
 	h.u.phoneUpdate(tgbot.Update{Callback: &tgbot.Callback{ID: "cb2", Data: data, From: tgbot.User{ID: 42}, Message: &tgbot.Message{ID: 78, Chat: tgbot.Chat{ID: 42, Type: "private"}}}})
-	h.pumpUntil("made", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Made") })
+	h.pumpUntil("made", func() bool { return strings.Contains(lastPosted(f), "Made") })
 	todo := h.u.b.Columns[h.u.b.Column("To do")].Cards
 	n := todo[len(todo)-1]
 	if n.Org != "Globex" || n.Title != "add a logout button" || n.Priority != 3 || len(n.Labels) != 1 || n.Labels[0] != "auth" {
@@ -258,7 +258,7 @@ func TestGeneralCards(t *testing.T) {
 	})
 	data = buttonData(t, f, "Improve it")
 	h.u.phoneUpdate(tgbot.Update{Callback: &tgbot.Callback{ID: "cb3", Data: data, From: tgbot.User{ID: 42}, Message: &tgbot.Message{ID: 79, Chat: tgbot.Chat{ID: 42, Type: "private"}}}})
-	h.pumpUntil("improved", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Add a logout button to the header") })
+	h.pumpUntil("improved", func() bool { return strings.Contains(lastPosted(f), "Add a logout button to the header") })
 	if strings.Join(asked.Linked, "|") != "ABC-123: the login is broken|ABC-124: not read (no access)" {
 		t.Fatalf("linked %q", asked.Linked)
 	}
@@ -268,13 +268,13 @@ func TestGeneralCards(t *testing.T) {
 	}
 	replace(t, &optimize, func(context.Context, claude.Ask, func(claude.Progress)) (claude.Draft, error) { return claude.Draft{}, errors.New("haiku down") })
 	h.u.gnImprove(n.ID)
-	h.pumpUntil("not improved", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "Improve didn") })
+	h.pumpUntil("not improved", func() bool { return strings.Contains(lastPosted(f), "Improve didn") })
 	replace(t, &optimize, func(context.Context, claude.Ask, func(claude.Progress)) (claude.Draft, error) {
 		return claude.Draft{Title: "late"}, nil
 	})
 	h.u.gnImprove(n.ID)
 	h.u.b.Card(n.ID).Status = kanban.StatusWorking
-	h.pumpUntil("started meanwhile", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "left as it was") })
+	h.pumpUntil("started meanwhile", func() bool { return strings.Contains(lastPosted(f), "left as it was") })
 	h.u.gnImprove(n.ID)
 	h.u.b.Delete(n.ID) // gone meanwhile: nothing said
 	if got := h.u.gnImprove(n.ID); got != "That card is gone" {
@@ -520,7 +520,7 @@ func TestGeneralClaude(t *testing.T) {
 	os.WriteFile(filepath.Join(h.u.home, ".claude", "projects", "x", sid+".jsonl"), nil, 0o600)
 	h.u.phoneUpdate(dm("still there?"))
 	on(claude.Event{Kind: claude.KindExit, Text: "killed"})
-	h.pumpUntil("stopped", func() bool { return strings.Contains(posted(f)[len(posted(f))-1], "stopped: killed") })
+	h.pumpUntil("stopped", func() bool { return strings.Contains(lastPosted(f), "stopped: killed") })
 	h.u.phoneUpdate(dm("again"))
 	if len(fakes) != 2 || fakes[1].opts.Resume != sid {
 		t.Fatalf("resumed %+v", fakes[1].opts)

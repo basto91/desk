@@ -154,9 +154,9 @@ func TestAdHocTelegram(t *testing.T) {
 	data := buttonData(t, f, "Globex")
 	n := len(posted(f))
 	h.u.phoneUpdate(tgbot.Update{Callback: &tgbot.Callback{ID: "cb", Data: data, From: tgbot.User{ID: 42}, Message: &tgbot.Message{ID: 78, Chat: tgbot.Chat{ID: 42, Type: "private"}}}})
-	h.pumpUntil("opened", func() bool { return len(posted(f)) > n && strings.Contains(posted(f)[len(posted(f))-1], "in Globex") })
-	if !strings.Contains(posted(f)[len(posted(f))-1], "Asked.") {
-		t.Fatalf("%s", posted(f)[len(posted(f))-1])
+	h.pumpUntil("opened", func() bool { return len(posted(f)) > n && strings.Contains(lastPosted(f), "in Globex") })
+	if !strings.Contains(lastPosted(f), "Asked.") {
+		t.Fatalf("%s", lastPosted(f))
 	}
 	h.u.orgList = []string{"Acme"}
 	if got := h.ask(f, "/session"); !strings.Contains(got, "in Acme\n\nReply to this message with what to ask.") {

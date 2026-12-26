@@ -291,7 +291,7 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 				} else if c.AdHoc {
 					top = append(top, ib("pnBoard", kit.IcoBoard, "Put it on the board as a card", func() { u.toBoard(id) }))
 				}
-				if c.Worktree != "" {
+				if c.Worktree != "" && c.Branch != "" { // an imported worktree on no branch (detached) has nothing to ship
 					top = append(top, ib("pnReview", kit.IcoEye, "Review its branch "+c.Branch+": the changes, merge, push, a request", func() { u.openReview(id) }))
 				}
 				if u.zedOn.Load() && zedBin() != "" && !c.Desk {

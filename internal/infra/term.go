@@ -396,18 +396,22 @@ func (t *Term) maybeInject() {
 		t.maybeNested()
 		return
 	}
-	p := t.emu.CursorPosition()
-	l := strings.TrimRight(t.line(t.emu.ScrollbackLen()+p.Y), " ")
+	l, at := t.promptLine()
+	if at < t.emu.ScrollbackLen()+t.emu.CursorPosition().Y && strings.HasSuffix(l, "#") {
+		// ponytail: a login banner's row of # fills the pane too, so root's
+		// prompt that wide waits for the pane to be made wider
+		l = ""
+	}
 	if l == "" && t.b != nil {
-		// a prompt as wide as the pane leaves the cursor on the next line;
-		// one the shell marked itself (fish's 133;B) is still found there
+		// a prompt that wrapped, which the shell marked itself (fish's
+		// 133;B), is still found there
 		l = strings.TrimRight(t.line(t.b.line), " ")
 	}
 	for _, e := range promptEnd {
 		if strings.HasSuffix(l, e) {
 			t.injected = true
 			if t.keepLogin {
-				t.banner = t.loginText(t.emu.ScrollbackLen() + p.Y)
+				t.banner = t.loginText(at)
 			}
 			if e == ">" && strings.HasPrefix(l, "PS ") {
 				// the start's environment first, then the restored one

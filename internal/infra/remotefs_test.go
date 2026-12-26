@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -102,7 +103,7 @@ func fileW(t *testing.T, extra string, ok *bool, more ...map[string]string) (*ss
 	}
 	bin := fakeBin(t, scripts)
 	hopsFile = filepath.Join(t.TempDir(), "hops")
-	w := newSSHW(t, sshtest.Opts{}, "    SetEnv PATH="+bin+":"+os.Getenv("PATH")+" HOPS="+hopsFile+extra+"\n")
+	w := newSSHW(t, sshtest.Opts{}, "    SetEnv \"PATH="+bin+":"+os.Getenv("PATH")+"\" HOPS="+hopsFile+extra+"\n")
 	var seen []*approval
 	askHook = nil
 	setDispatchA(t, func(msg tea.Msg) {
@@ -347,10 +348,14 @@ func TestFileToolsBSDStat(t *testing.T) {
 		t.Skip("no stat")
 	}
 	ok := true
-	w, tab, _ := fileW(t, "", &ok, map[string]string{"stat": `[ "$1" = -c ] && exit 1
+	fake := map[string]string{"stat": `[ "$1" = -c ] && exit 1
 f=$2; shift 2; [ "$1" = -- ] && shift
 case $f in %u:%g) exec ` + real + ` -c %u:%g -- "$1";; %Lp) exec ` + real + ` -c %a -- "$1";; esac; exit 1
-`})
+`}
+	if runtime.GOOS == "darwin" {
+		fake = nil // the real one is BSD's
+	}
+	w, tab, _ := fileW(t, "", &ok, fake)
 	p := filepath.Join(w.remote, "f")
 	os.WriteFile(p, []byte("a\n"), 0o604)
 	call(tab, "file_read", fileArgs{Path: p})

@@ -51,6 +51,11 @@ type palette struct {
 	// adding: Add organization's palette, listing only adds (orgadd.go)
 	adding bool
 	adds   []orgs.Found
+	// importing: Import Claude Code session's palette (importsession.go),
+	// listing imports once read
+	importing bool
+	imports   []imported
+	read      bool
 	// what palRowsKept last worked out, and for what
 	rowsKey string
 	rows    []palRow
@@ -109,13 +114,16 @@ func (u *ui) palSig() string {
 	if u.pal == nil {
 		return ""
 	}
-	return fmt.Sprint(u.pal.scope, u.pal.sel, u.pal.adding, u.pal.q.Text())
+	return fmt.Sprint(u.pal.scope, u.pal.sel, u.pal.adding, u.pal.importing, u.pal.read, u.pal.q.Text())
 }
 
 // palItems is everything the palette can go to, by kind.
 func (u *ui) palItems() []*palItem {
 	if u.pal != nil && u.pal.adding {
 		return u.addItems()
+	}
+	if u.pal != nil && u.pal.importing {
+		return u.importItems()
 	}
 	var cards, sessions, servers, actions []*palItem
 	for ci, col := range u.b.Columns {
@@ -185,6 +193,7 @@ func (u *ui) palItems() []*palItem {
 			}
 		}
 	}
+	act("import", "Import Claude Code session", "", kit.IcoChat, u.openImport)
 	act("settings", "Settings", "", kit.IcoEdit, func() { u.openConfig(u.lastOrg) })
 	for _, o := range u.orgList {
 		act("settings:"+o, "Open "+o+" settings", "", kit.IcoEdit, func() { u.openConfig(o) })
@@ -305,7 +314,7 @@ func palMarks(q, s string) map[int]bool {
 // palRowsKept is palRows for p's query and scope, kept until they, the
 // board or the servers change: it builds and sorts every card and host.
 func (u *ui) palRowsKept(p *palette) ([]palRow, []*palItem) {
-	k := fmt.Sprint(p.q.Text(), "\x00", p.scope, u.gen, u.cardCount(), len(u.tree), u.tkGen, len(u.orgList))
+	k := fmt.Sprint(p.q.Text(), "\x00", p.scope, u.gen, u.cardCount(), len(u.tree), u.tkGen, len(u.orgList), p.read)
 	if k != p.rowsKey {
 		p.rowsKey = k
 		p.rows, p.order = u.palRows(p.q.Text(), p.scope)
@@ -380,8 +389,13 @@ func (u *ui) paletteDialog(gtx layout.Context) {
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					gtx.Constraints.Min.Y = 0 // the row's height would put the text at its top
 					hint := "Go to a card, server, session or action"
-					if p.adding {
+					switch {
+					case p.adding:
 						hint = "Add an organization: find a folder, or type a new one's name"
+					case p.importing && !p.read:
+						hint = "Reading Claude Code's sessions…"
+					case p.importing:
+						hint = "Import a Claude Code session: find it by its name, folder or organization"
 					}
 					return k.Editor(gtx, &p.q, hint, 16, kit.Medium(kit.Sans), kit.CText)
 				}),

@@ -1,12 +1,17 @@
 package infra
 
 import (
-	"github.com/lfdominguez/desk/internal/testwait"
+	"io"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/vt"
+
+	"github.com/lfdominguez/desk/internal/testwait"
 )
 
 // TestKeepsLoginDefault: panes clear their login output unless the org's
@@ -95,7 +100,8 @@ func TestWriteHistoryBanner(t *testing.T) {
 // when it reads the injection, shows the motd again above its prompt.
 func TestLoginKeptLive(t *testing.T) {
 	needSh(t)
-	sh := `printf 'Welcome to web1\n$ '; read l; printf '\033[H\033[2J\033[3J\033]6974\007$ '; sleep 5`
+	// -icanon as a real shell's prompt has it: macOS cuts a cooked line at 1024
+	sh := `stty -icanon; printf 'Welcome to web1\n$ '; read l; printf '\033[H\033[2J\033[3J\033]6974\007$ '; sleep 5`
 	term, err := startCmd("web1", exec.Command("sh", "-c", sh), 60, 10, func() {}, paneState{keepLogin: true})
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +133,28 @@ func TestDialKeepsLogin(t *testing.T) {
 		term.Close()
 		if want := clear == &f; got != want {
 			t.Errorf("clear_login %v: keepLogin %v", clear, got)
+		}
+	}
+}
+
+// TestInjectWidePrompt: a first prompt exactly as wide as the pane, the
+// cursor on the empty row under it, gets the integration, and the login
+// text kept is what came above it.
+func TestInjectWidePrompt(t *testing.T) {
+	r, w, _ := os.Pipe()
+	defer w.Close()
+	go io.Copy(io.Discard, r)
+	term := &Term{emu: vt.NewEmulator(20, 6), pty: pipeProc{w}, keepLogin: true}
+	term.write([]byte("Welcome\r\nme@web1 /srv/app123>\r\n"))
+	term.maybeInject()
+	if !term.injected || strings.TrimSpace(term.banner) != "Welcome" {
+		t.Fatalf("injected %v, banner %q", term.injected, term.banner)
+	}
+	for _, l := range []string{"a list>", strings.Repeat("#", 20)} { // not full; a banner's own row
+		term := &Term{emu: vt.NewEmulator(20, 6), pty: pipeProc{w}}
+		term.write([]byte(l + "\r\n"))
+		if term.maybeInject(); term.injected {
+			t.Errorf("%q taken for a prompt", l)
 		}
 	}
 }

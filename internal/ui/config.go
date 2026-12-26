@@ -14,6 +14,7 @@ import (
 	"gioui.org/layout"
 	"gioui.org/widget"
 
+	"github.com/lfdominguez/desk/internal/bin"
 	"github.com/lfdominguez/desk/internal/keys"
 	"github.com/lfdominguez/desk/internal/orgs"
 	"github.com/lfdominguez/desk/internal/telemetry"
@@ -188,17 +189,26 @@ func (d *cfgDialog) sig() string {
 	if d == nil {
 		return ""
 	}
-	return fmt.Sprintf("%p %s %d %p %v %d %s %v %v %d %v %d %s %s %d %v %s", d, d.org, len(d.entries), d.open, d.warn, d.dirty, d.err, d.broken, d.showSkipped, len(d.prev), d.asbru != nil, len(d.asbru), d.rec, d.recErr, len(d.kdraft), d.wfBusy, d.wfErr) + d.oauth.sig() + fmt.Sprint(d.set.sub, d.set.open, d.set.q.Text())
+	return fmt.Sprintf("%p %s %d %p %v %d %s %v %v %d %v %d %s %s %d %v %s", d, d.org, len(d.entries), d.open, d.warn, d.dirty, d.err, d.broken, d.showSkipped, len(d.prev), d.asbru != nil, len(d.asbru), d.rec, d.recErr, len(d.kdraft), d.wfBusy, d.wfErr) + d.oauth.sig() + fmt.Sprint(d.set.sub, d.set.open, d.set.q.Text(), len(d.set.bin), d.set.binErr, d.set.binArm)
 }
 
 type cfgSet struct {
-	pages  map[string]*cfgDialog
-	state  map[string]int    // orgEmpty, orgOK or orgBroken, by organization
-	parent map[string]string // a nested organization's outer one
-	nav    layout.List
-	sub    map[string]string // each page's part shown (config_pages.go), by page; "" its first
-	open   map[string]bool   // the organizations open in the nav
-	q      widget.Editor     // the nav's search
+	pages   map[string]*cfgDialog
+	state   map[string]int    // orgEmpty, orgOK or orgBroken, by organization
+	parent  map[string]string // a nested organization's outer one
+	nav     layout.List
+	sub     map[string]string // each page's part shown (config_pages.go), by page; "" its first
+	open    map[string]bool   // the organizations open in the nav
+	q       widget.Editor     // the nav's search
+	bin     []bin.Item        // desk's bin, read when the settings open and after each change (config_bin.go)
+	binErr  error             // why the bin didn't read, nil when it did
+	binArm  string            // the Delete (an item's id) or Remove ("org:<name>") pressed once: the next press does it
+	binDays int               // [bin] days as saved, read with the bin
+	// the Remove page's count of its organization's cards, per board change
+	cardsOrg  string
+	cardsGen  int
+	cardsN    int
+	cardsRead bool
 }
 
 // cfgEntry is one account (or search folder): its table as read, an editor
@@ -405,6 +415,7 @@ func (u *ui) openConfig(org string) {
 	}
 	u.cfg = &cfgDialog{set: s}
 	u.cfgPage(org)
+	u.binLoad()
 }
 
 // cfgPage shows page o (an organization or cfgFolders), as it was left when
@@ -798,6 +809,7 @@ func (u *ui) cfgMain(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{}.Layout(gtx,
 					layout.Flexed(1, k.Title(title, sub)),
 					layout.Rigid(kit.HGap(10)),
+					layout.Rigid(u.cfgRemoveBtn),
 					layout.Rigid(u.cfgHelpBtn(part)),
 					layout.Rigid(kit.HGap(4)),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {

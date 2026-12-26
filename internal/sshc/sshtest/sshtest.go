@@ -511,16 +511,18 @@ func fakePty(p *ptyReq) string {
 
 // realProc is a Real session's process, once started.
 type realProc struct {
-	mu  sync.Mutex
-	cmd *exec.Cmd
-	pty *os.File
+	mu   sync.Mutex
+	cmd  *exec.Cmd
+	pty  *os.File
+	size *pty.Winsize // asked for before the PTY was up: what it starts at
 }
 
 func (r *realProc) resize(cols, rows uint32) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.size = &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)}
 	if r.pty != nil {
-		pty.Setsize(r.pty, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
+		pty.Setsize(r.pty, r.size)
 	}
 }
 
@@ -555,7 +557,10 @@ func (r *realProc) run(s *Server, ch ssh.Channel, o Opts, env map[string]string,
 	r.cmd = cmd
 	if tty != nil {
 		cmd.Env = append(cmd.Env, "TERM="+tty.Term)
-		f, err := pty.StartWithSize(cmd, &pty.Winsize{Cols: uint16(tty.Cols), Rows: uint16(tty.Rows)})
+		if r.size == nil {
+			r.size = &pty.Winsize{Cols: uint16(tty.Cols), Rows: uint16(tty.Rows)}
+		}
+		f, err := pty.StartWithSize(cmd, r.size)
 		if err != nil {
 			r.mu.Unlock()
 			fmt.Fprintln(ch.Stderr(), err)
