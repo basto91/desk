@@ -11,6 +11,8 @@ day). A release's section here is its notes on GitHub. The format follows
 - A card no longer refuses a link with commas in it (a Grafana or Kibana link carries JSON in its
   address) as "Not a link": the commas inside a URL stay in it, and the links field still splits
   at the commas between links.
+- Card sessions no longer compact their conversation at nearly every turn: desk set Claude Code's
+  compaction window as `400k`, which Claude Code reads as 400 tokens; it is `400000` now.
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
 - A card's worktree is made where its folder is when that folder is reached through a symlink

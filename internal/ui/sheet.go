@@ -181,24 +181,31 @@ func (u *ui) smartApply(s *sheet) {
 
 // linkFields splits the links field at spaces, new lines and commas, but a
 // comma inside a URL stays (Grafana's and Kibana's carry JSON in the query):
-// a part joins the URL before it unless it starts a link of its own.
+// a part joins the URL before it, with the commas between them, unless it is
+// a link of its own: a URL, or nothing but a ticket key.
 func linkFields(text string) []string {
 	var out []string
 	for _, w := range strings.Fields(text) {
-		start := len(out)
+		start, commas := len(out), 0
 		for p := range strings.SplitSeq(w, ",") {
 			n := len(out)
 			switch {
 			case p == "":
-			case n > start && strings.Contains(out[n-1], "://") && !strings.Contains(p, "://") && !ticketKey.MatchString(p):
-				out[n-1] += "," + p
+			case n > start && isURL(out[n-1]) && !isURL(p) && ticketKey.FindString(p) != p:
+				out[n-1] += strings.Repeat(",", commas) + p
+				commas = 0
 			default:
 				out = append(out, p)
+				commas = 0
 			}
+			commas++
 		}
 	}
 	return out
 }
+
+// isURL says whether s starts as a web address.
+func isURL(s string) bool { return strings.HasPrefix(s, "https://") || strings.HasPrefix(s, "http://") }
 
 // commit creates the card, or saves it. A new card's request fills its
 // fields (smartApply) unless Claude already did (Improve).
