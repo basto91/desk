@@ -28,8 +28,8 @@ each organization's `desk.toml` (its accounts and everything else it sets).
 The left column has two groups under a search box:
 
 - **desk**: [General](#general), [IDE](#ide), [Search folders](#search-folders), [Telegram](#telegram),
-  **Keyboard shortcuts** (see [Changing shortcuts](/reference/keys/#changing-shortcuts)) and
-  [Diagnostics](#diagnostics).
+  **Keyboard shortcuts** (see [Changing shortcuts](/reference/keys/#changing-shortcuts)),
+  [Diagnostics](#diagnostics) and [Bin](#bin).
 - **Organizations · N**: every organization, a nested one under its outer one. Click one to open
   it: its parts show under it and its **Accounts** page opens. Click the open one again to fold it.
 
@@ -328,6 +328,25 @@ responding, with its stacks), **Breadcrumbs** (the actions before an error or cr
 its tools). No card's words, prompt or reply is sent. It counts once desk starts again. See
 [Report to Sentry](/reference/troubleshooting/#report-to-sentry).
 
+## Bin
+
+What desk removed, such as an [organization](#removing-an-organization), waits here before it is
+deleted for good. **Keep removed things for N days** (settings.toml's `[bin] days`, 30 until you
+change it; saved with **Save**) is how long: desk checks at start and every hour and deletes for good
+what has been here longer. 0 keeps things until you delete them here.
+
+Each item says what it was, where it was, when it was removed and when it goes for good.
+**Restore** puts it back where it was; when something new is there already, desk says so and keeps
+the item. **Delete** asks once more (**Delete for good**), then deletes it now. The bin lives
+beside the board, in `$XDG_DATA_HOME/desk/bin/` (`~/.local/share/desk/bin/` by default).
+
+<figure class="cut">
+
+![Settings, Bin: Keep removed things for 30 days, and Organization Umbrella with where it was, when it was removed and when it goes for good, Restore and Delete](../../../assets/shots/orgs-settings-bin-page.png)
+
+<figcaption>A removed organization, waiting in the Bin.</figcaption>
+</figure>
+
 ## An organization's parts
 
 ### Accounts
@@ -442,7 +461,30 @@ organization is told on top of desk's own rules (see
 default), its Claudes get the global [Who am I](#who-am-i), then the organization's; off, only the
 organization's. It is the organization's `[me]` in its desk.toml.
 
+### Removing an organization
+
+The red **Remove organization** button in the header of every one of the organization's pages
+opens its Remove page (it isn't in the nav). **Remove Acme**, pressed again to confirm (**Click again to
+remove Acme**), moves its `.desk` folder (its `desk.toml` with the accounts, its drawings, servers
+file and logs) to the [Bin](#bin), so desk no longer lists it. Its folder and everything else in it
+stay as they are. The toast's **Undo** (<kbd>Ctrl</kbd>+<kbd>Z</kbd>) or **Restore** in the Bin
+makes it an organization again, as it was.
+
+The button is off while the organization has cards, on the board or in the archive (they need its
+folder, and desk would make it an organization again at its next start): delete them first. It is
+off too while Settings have unsaved changes. Under a search folder that takes
+**Every subfolder**, an organization can't be removed: it would stay one. Nor can one with an old
+`desk.toml` in its own folder besides the one in `.desk`, since desk would go by that one: delete or
+move it first. Its open drawings are saved and closed as it goes.
+
+<figure class="cut">
+
+![Umbrella's Remove page: what removing moves to the bin and for how long, and the red Remove Umbrella button](../../../assets/shots/orgs-settings-remove-page.png)
+
+<figcaption>Remove asks for a second click.</figcaption>
+</figure>
+
 ### When desk.toml doesn't read
 
 Its pages say why in the bar ("… — fix it by hand") and have no Save: fix the file by hand, then
-open the settings again.
+open the settings again. [Removing the organization](#removing-an-organization) works all the same.

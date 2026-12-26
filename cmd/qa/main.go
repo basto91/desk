@@ -43,6 +43,7 @@ import (
 // tests grow; never lower one to let a change in.
 var floors = map[string]float64{
 	"github.com/lfdominguez/desk/internal/acp":          98,
+	"github.com/lfdominguez/desk/internal/bin":          100,
 	"github.com/lfdominguez/desk/internal/claude":       99,
 	"github.com/lfdominguez/desk/internal/clip":         100,
 	"github.com/lfdominguez/desk/internal/company":      100,

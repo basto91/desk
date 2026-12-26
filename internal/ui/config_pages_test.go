@@ -30,7 +30,7 @@ func TestConfigNav2(t *testing.T) {
 	sz, all, w := cfgHarness(h)
 	h.draw(sz, w)
 	got := strings.Join(h.navTitles(), ",")
-	if !strings.HasPrefix(got, "desk,General,IDE,Search folders,Telegram,Keyboard shortcuts,Diagnostics,Organizations · 2,Acme,Accounts,Ticket workflow,Git & review,Triggers") ||
+	if !strings.HasPrefix(got, "desk,General,IDE,Search folders,Telegram,Keyboard shortcuts,Diagnostics,Bin,Organizations · 2,Acme,Accounts,Ticket workflow,Git & review,Triggers") ||
 		!strings.HasSuffix(got, "About me,Globex") {
 		t.Fatalf("nav %s", got)
 	}

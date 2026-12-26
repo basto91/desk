@@ -467,6 +467,7 @@ type settings struct {
 	Sentry   Sentry            `toml:"sentry,omitempty"`     // where desk reports its own crashes (internal/telemetry)
 	Phone    Phone             `toml:"phone,omitempty"`      // an older settings.toml's bot, moved to Telegram's by migrateTelegram
 	Telegram Telegram          `toml:"telegram,omitempty"`   // Desk Control (telegram.go)
+	Bin      Bin               `toml:"bin,omitempty"`        // how long desk's bin keeps things (bin.go)
 }
 
 // Phone is settings.toml's [phone]: the Telegram bot desk talks to the

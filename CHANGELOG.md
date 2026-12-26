@@ -8,6 +8,12 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ### Added
 
+- **Remove an organization.** Its Settings pages have a red Remove organization button in their
+  header, which opens its Remove page: confirmed, the organization's
+  `.desk` goes to desk's new Bin, so desk no longer lists it; its folder stays. Undo, or Restore in
+  Settings → Bin, makes it an organization again. Refused while it has cards.
+- **Bin.** What desk removes waits in Settings → Bin, to restore, for `[bin] days` (30 by default;
+  0 keeps it until you delete it), then goes for good.
 - **Import Claude Code session.** A session started outside desk (a terminal, an IDE, another app
   that runs Claude Code) goes on in desk: the palette's **Import Claude Code session** lists them,
   newest first, and makes the one picked a card In progress with its conversation, resuming the
