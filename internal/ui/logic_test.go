@@ -1340,6 +1340,7 @@ func TestTerminalLife(t *testing.T) {
 		}
 		h.frame()
 	}
+	h.frame() // the terminal drawn, whatever it printed first: the wheel lands on it
 	at := f32.Pt(900, 400)
 	h.send(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: at, Scroll: f32.Pt(0, -60)})
 	if tt.scroll <= 0 {
