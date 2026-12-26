@@ -176,11 +176,11 @@ func TestArchive(t *testing.T) {
 func TestChat(t *testing.T) {
 	path := ChatPath(filepath.Join(t.TempDir(), "board.json"), "a")
 	AppendChat(path, ChatMsg{Who: "you", Text: "hi\nthere"})
-	AppendChat(path, ChatMsg{Who: "claude", Text: "hello"})
+	AppendChat(path, ChatMsg{Who: "claude", Text: "hello"}, ChatMsg{Who: "tool", Text: "Bash"}) // several at once
 	f, _ := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0)
 	f.WriteString(`{"who":"claude","te`) // a torn last line
 	f.Close()
-	if got := LoadChat(path); len(got) != 2 || got[0].Text != "hi\nthere" {
+	if got := LoadChat(path); len(got) != 3 || got[0].Text != "hi\nthere" || got[2].Who != "tool" {
 		t.Fatalf("%+v", got)
 	}
 }

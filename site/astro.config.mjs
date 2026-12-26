@@ -45,6 +45,7 @@ export default defineConfig({
 						'sessions/panel',
 						'sessions/full-window',
 						'sessions/adhoc',
+						'sessions/import',
 						'sessions/questions',
 						'sessions/shell',
 						'sessions/subagents',

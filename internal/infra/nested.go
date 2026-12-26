@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // shells are the programs whose prompt nestedShell looks for.
@@ -71,6 +73,14 @@ func (t *Term) maybeNested() {
 	}
 	p := t.emu.CursorPosition()
 	l := strings.TrimRight(t.line(t.emu.ScrollbackLen()+p.Y), " ")
+	if l == "" && p.Y > 0 {
+		// a prompt as wide as the pane (fish cuts its own to fit) leaves the
+		// cursor on the next line, as in maybeInject; no mark of this shell's
+		// says where it is, so only a full row counts
+		if up := strings.TrimRight(t.line(t.emu.ScrollbackLen()+p.Y-1), " "); ansi.StringWidth(up) >= t.emu.Width()-1 {
+			l = up
+		}
+	}
 	if strings.HasPrefix(l, "PS ") || !slices.ContainsFunc(promptEnd, func(e string) bool { return strings.HasSuffix(l, e) }) {
 		return
 	}

@@ -153,8 +153,8 @@ func (u *ui) rvAct(id, what string, done ...func(string)) {
 			f(s)
 		}
 	}
-	if c == nil || c.Worktree == "" || st.busy != "" {
-		tell("Not now: the card is gone, has no worktree or is busy.")
+	if c == nil || c.Worktree == "" || c.Branch == "" || st.busy != "" {
+		tell("Not now: the card is gone, has no worktree or branch, or is busy.")
 		return
 	}
 	if what == "merge" && st.armed != "merge" {
@@ -229,9 +229,10 @@ var rvOpenPR = func(cfg orgs.Config, wt, branch, base, title, body string) (kanb
 }
 
 // dropWorktree removes archived card c's worktree, off the UI goroutine;
-// one with changes not committed stays, and says so.
+// one with changes not committed stays, and says so, and one another
+// program made (KeepTree: an imported session's) is never touched.
 func (u *ui) dropWorktree(c kanban.Card) {
-	if c.Worktree == "" {
+	if c.Worktree == "" || c.KeepTree {
 		return
 	}
 	go func() {

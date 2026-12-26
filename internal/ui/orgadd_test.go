@@ -106,3 +106,18 @@ func TestDeskOrgAdd(t *testing.T) {
 		t.Fatal("added a folder outside")
 	}
 }
+
+// TestAddOrgUnsaved: with settings not saved, an organization added stays
+// off its page and says to save first.
+func TestAddOrgUnsaved(t *testing.T) {
+	h := newHarness(t)
+	h.u.openConfig("Acme")
+	h.frame()
+	h.clickButton("cfgAddgithub")
+	if h.u.cfg.total() == 0 {
+		t.Fatal("nothing unsaved")
+	}
+	if n := h.u.addOrg(filepath.Join(h.u.root, "Initech")); n != "Initech" || h.u.cfg.org != "Acme" || !strings.Contains(h.u.toast, "save or discard") {
+		t.Fatalf("%q, page %q, toast %q", n, h.u.cfg.org, h.u.toast)
+	}
+}

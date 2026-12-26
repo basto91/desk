@@ -814,8 +814,9 @@ func (u *ui) checkLinks(ids []string) {
 // cardCompact is where a card's Claude compacts its conversation: with a
 // 1M window it otherwise grows to hundreds of thousands of tokens, each
 // read back on every call and written to the cache again after an idle
-// hour. The user's own CLAUDE_CODE_AUTO_COMPACT_WINDOW wins.
-const cardCompact = "400k"
+// hour. The user's own CLAUDE_CODE_AUTO_COMPACT_WINDOW wins. Plain digits:
+// Claude Code reads "400k" as 400 tokens and compacts at nearly every turn.
+const cardCompact = "400000"
 
 // compactWindow is the environment that sets cardCompact.
 func compactWindow() []string {

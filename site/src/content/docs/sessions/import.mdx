@@ -1,0 +1,49 @@
+---
+title: Import a Claude Code session
+description: Go on in desk with a Claude Code session you started elsewhere (a terminal, an IDE, another app), as a card with its conversation.
+---
+
+A Claude Code session started outside desk, in a terminal, an IDE or another app that runs
+Claude Code, can go on in desk: **Import Claude Code session** makes it a card that resumes the
+same session, with what was said so far in its conversation.
+
+## Importing one
+
+Pick **Import Claude Code session** in the [palette](/board/palette/) (<kbd>Ctrl</kbd>+<kbd>K</kbd>).
+The palette then lists the sessions Claude Code keeps, newest first, each by Claude Code's own
+name for it (else its first prompt), its organization and folder, and when it was last used.
+Its preview shows the first prompt. Type to narrow the list, and press <kbd>Enter</kbd> on one.
+
+<figure class="cut">
+
+![The palette on Import Claude Code session: Rate limit the login endpoint in Acme / api, Invoice totals off by a cent in Globex / billing, Dark mode for the settings page in Acme / web; the preview shows the first one's organization, folder, last use and first prompt](../../../assets/shots/sess-import-box.png)
+
+<figcaption>Sessions started outside desk, newest first.</figcaption>
+</figure>
+
+The card goes to In progress, named as the session is, and its session opens in the
+[full window](/sessions/full-window/) with the conversation: your prompts, Claude's replies and
+the tools it used (not what you rewound past, nor Claude Code's summaries of what it
+compacted). Your next message resumes the session where it was, in the folder it ran in.
+
+## Which sessions are listed
+
+Claude Code keeps each session as a transcript under its configuration folder
+(`~/.claude/projects/`, or an organization's own [Claude account](/orgs/organizations/)'s), and
+`claude --resume` finds one only from the folder it ran in. So the list has the sessions:
+
+- whose folder is inside an organization: the card is that organization's, in that folder;
+- whose folder is a git worktree kept outside the organizations (another app's worktrees, say)
+  of a repository an organization holds: the card is that organization's and works in that
+  worktree, on its branch, so [Review & ship](/sessions/review/) shows and ships it (a worktree
+  on no branch, a detached HEAD, has no Review).
+
+Left out are the sessions a card already has, those whose folder is gone, those with no prompt,
+and the ones desk's own Claudes ran.
+
+## Running it in two places
+
+A session is one conversation: running it in desk and in the other app at once has both add to
+the same transcript, and it forks. Close it there before going on here.
+
+Archiving the card leaves a worktree it didn't make alone: only desk's own worktrees are removed.

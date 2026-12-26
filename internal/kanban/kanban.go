@@ -79,6 +79,7 @@ type Card struct {
 	Worktree  string            `json:"worktree,omitempty"`       // its own git worktree, where its session runs (ui's review.go), "" none
 	Branch    string            `json:"branch,omitempty"`         // the worktree's branch
 	Base      string            `json:"base,omitempty"`           // the branch it left and merges back into
+	KeepTree  bool              `json:"keep_tree,omitempty"`      // Worktree is another program's (an imported session's): never removed
 	Logged    int               `json:"logged,omitempty"`         // Session.Work seconds already logged on its ticket (ui's worklog)
 	Created   time.Time         `json:"created"`
 	Updated   time.Time         `json:"updated,omitzero"` // last change by anyone: the card's age

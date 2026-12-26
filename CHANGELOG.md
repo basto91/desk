@@ -14,9 +14,21 @@ day). A release's section here is its notes on GitHub. The format follows
   Settings → Bin, makes it an organization again. Refused while it has cards.
 - **Bin.** What desk removes waits in Settings → Bin, to restore, for `[bin] days` (30 by default;
   0 keeps it until you delete it), then goes for good.
+- **Import Claude Code session.** A session started outside desk (a terminal, an IDE, another app
+  that runs Claude Code) goes on in desk: the palette's **Import Claude Code session** lists them,
+  newest first, and makes the one picked a card In progress with its conversation, resuming the
+  same session in its folder. A session in a git worktree kept outside the organizations goes to
+  the organization of its repository and works in that worktree, which archiving never removes.
 
 ### Fixed
 
+- A card no longer refuses a link with commas in it (a Grafana or Kibana link carries JSON in its
+  address) as "Not a link": the commas inside a URL stay in it, and the links field still splits
+  at the commas between links.
+- Card sessions no longer compact their conversation at nearly every turn: desk set Claude Code's
+  compaction window as `400k`, which Claude Code reads as 400 tokens; it is `400000` now.
+- A shell started inside an infra pane whose prompt fills the pane's width (fish 3 cuts its prompt
+  to fit) gets its command blocks: the pane no longer looks busy for as long as that shell is open.
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
 - A card's worktree is made where its folder is when that folder is reached through a symlink
