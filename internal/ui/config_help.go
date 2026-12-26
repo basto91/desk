@@ -26,6 +26,8 @@ var cfgHelp = map[string]string{
 	"telegram.account": "orgs/settings#your-account-for-setup",
 	"telegram.orgs":    "orgs/settings#organizations",
 	"diag":             "orgs/settings#diagnostics",
+	"bin":              "orgs/settings#bin",
+	"remove":           "orgs/settings#removing-an-organization",
 	"keys":             "reference/keys",
 	"accounts":         "orgs/settings#accounts",
 	"workflow":         "orgs/workflow",

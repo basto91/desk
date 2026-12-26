@@ -48,6 +48,7 @@ func (u *ui) loadFolders(d *cfgDialog) {
 	d.langs.ed("soul").SetText(strings.TrimSpace(cmp.Or(orgs.GlobalSoul(), claude.DefaultSoul)))
 	d.langs.on["user_mcp"] = orgs.UserMCP()
 	d.langs.on["zed"] = orgs.IDESettings().Zed
+	d.langs.ed("bin_days").SetText(strconv.Itoa(orgs.BinDays()))
 	d.langs.old, d.langs.base = true, d.langs.snap()
 	d.phone, d.tgacct, d.diag = loadPhone()
 	for _, f := range orgs.Folders(u.root) {
@@ -98,7 +99,12 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 		d.err, d.errAt = "Add a folder: desk needs one to find organizations", "folders"
 		return false
 	}
-	err := orgs.SaveFolders(fs)
+	days, err := binDays(d)
+	if err != nil {
+		d.err, d.errAt = err.Error(), "bin"
+		return false
+	}
+	err = orgs.SaveFolders(fs)
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveLangs(d.langs.text("card"), d.langs.text("chat"))
 	}
@@ -121,6 +127,10 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 		if d.langs.on["zed"] {
 			go u.zedSetup()
 		}
+	}
+	if err == nil && d.langs.edited() && days != orgs.BinDays() {
+		err = orgs.SaveBinDays(days)
+		d.set.binDays = days
 	}
 	if err == nil {
 		err = d.savePhone()

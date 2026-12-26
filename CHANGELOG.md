@@ -6,6 +6,15 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Remove an organization.** Its Settings pages have a red Remove organization button in their
+  header, which opens its Remove page: confirmed, the organization's
+  `.desk` goes to desk's new Bin, so desk no longer lists it; its folder stays. Undo, or Restore in
+  Settings → Bin, makes it an organization again. Refused while it has cards.
+- **Bin.** What desk removes waits in Settings → Bin, to restore, for `[bin] days` (30 by default;
+  0 keeps it until you delete it), then goes for good.
+
 ### Fixed
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of

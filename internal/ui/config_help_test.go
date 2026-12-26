@@ -18,7 +18,7 @@ import (
 // TestCfgHelp: every part has a "?", and every one of them names a page
 // and section the compiled docs have, so the links can't rot.
 func TestCfgHelp(t *testing.T) {
-	for _, p := range append(append([]cfgPart{}, deskParts...), orgParts...) {
+	for _, p := range append(append([]cfgPart{removePart}, deskParts...), orgParts...) {
 		if cfgHelp[p.key] == "" {
 			t.Errorf("part %s has no help", p.key)
 		}
