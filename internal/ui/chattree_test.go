@@ -240,8 +240,13 @@ func TestToolOut(t *testing.T) {
 			t.Errorf("%d: %q, want %q", i, got, c.want)
 		}
 	}
-	h.u.procs[id], h.u.turnAt[id] = &fakeClaude{}, time.Now()
-	m := kanban.ChatMsg{Text: "Bash  a", Tool: "t"}
+	now := time.Now()
+	h.u.procs[id], h.u.turnAt[id] = &fakeClaude{}, now
+	m := kanban.ChatMsg{Text: "Bash  a", Tool: "t", At: now.Add(-time.Hour)}
+	if got, _ := h.u.toolOut(id, "r", &m); got != "" {
+		t.Errorf("cut off in an earlier turn: %q", got)
+	}
+	m.At = now
 	if got, _ := h.u.toolOut(id, "r", &m); got != "running" {
 		t.Errorf("running: %q", got)
 	}

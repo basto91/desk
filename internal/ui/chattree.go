@@ -235,7 +235,7 @@ func (u *ui) toolOut(card, id string, m *kanban.ChatMsg) (string, color.NRGBA) {
 	case m.Done && m.Secs > 0:
 		at := time.Time{}.Add(time.Hour)
 		p = append(p, (&task{start: at, end: at.Add(time.Duration(m.Secs) * time.Second)}).took(at))
-	case !m.Done && m.Tool != "" && u.procs[card] != nil && !u.turnAt[card].IsZero():
+	case !m.Done && m.Tool != "" && u.procs[card] != nil && !u.turnAt[card].IsZero() && !m.At.Before(u.turnAt[card]): // an earlier turn's was cut off
 		if a := u.asks[card]; a != nil && a.r.Line == m.Text {
 			return "waiting for you", kit.COrange
 		}
