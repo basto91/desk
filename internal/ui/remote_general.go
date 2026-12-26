@@ -83,11 +83,11 @@ func (u *ui) gnPostIn(thread int64, md string, rows [][]tgbot.Button, card strin
 func (u *ui) gnPostAt(chat, thread int64, md string, rows [][]tgbot.Button, card string) {
 	bot := u.phone.bot
 	parts := tgfmt.Split(tgfmt.Redact(md), tgfmt.RichMax)
-	go func() {
+	u.phone.inOrder(chat, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		u.gnParts(ctx, bot, chat, thread, parts, rows, card)
-	}()
+	})
 }
 
 // gnParts posts parts in order (off the UI goroutine), the last with rows

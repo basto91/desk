@@ -45,6 +45,25 @@ type phoneState struct {
 	topics    bool                     // the bot has topics in private chats (BotFather's switch)
 	rework    *tgRework                // a suggestion whose Rework was tapped: the next message is its comment
 	widget    *tgWidget                // the board widget that follows the board (remote_widget.go)
+	last      map[int64]chan struct{}  // the last inOrder of each chat, closed once it ends
+}
+
+// inOrder runs send off the UI goroutine once the chat's earlier ones have
+// ended: a goroutine each let a question overtake what was said before it.
+// Call it on the UI goroutine.
+func (p *phoneState) inOrder(chat int64, send func()) {
+	if p.last == nil {
+		p.last = map[int64]chan struct{}{}
+	}
+	prev, done := p.last[chat], make(chan struct{})
+	p.last[chat] = done
+	go func() {
+		defer close(done)
+		if prev != nil {
+			<-prev
+		}
+		send()
+	}()
 }
 
 // phoneAsk is one button: card's request req, allowed or not, or answered
@@ -102,7 +121,9 @@ func quietSpan(s string) (from, to time.Duration, err error) {
 	if !ok || err1 != nil || err2 != nil {
 		return 0, 0, fmt.Errorf("quiet hours are two times like 22:00-07:00")
 	}
-	day := func(t time.Time) time.Duration { return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute }
+	day := func(t time.Time) time.Duration {
+		return time.Duration(t.Hour())*time.Hour + time.Duration(t.Minute())*time.Minute
+	}
 	return day(t1), day(t2), nil
 }
 
@@ -332,7 +353,7 @@ func (u *ui) phoneSend(text string, rows [][]tgbot.Button, card string) {
 // phoneSendIn is phoneSend into the private chat's topic thread.
 func (u *ui) phoneSendIn(thread int64, text string, rows [][]tgbot.Button, card string) {
 	bot, chat := u.phone.bot, u.phone.chat
-	go func() {
+	u.phone.inOrder(chat, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		id, err := bot.Post(ctx, tgbot.Out{Chat: chat, Thread: thread, Text: text, Rows: rows})
@@ -343,7 +364,7 @@ func (u *ui) phoneSendIn(thread int64, text string, rows [][]tgbot.Button, card 
 				u.phone.cards[id] = card
 			}
 		})
-	}()
+	})
 }
 
 // anyFocused says whether one of desk's windows has the focus.

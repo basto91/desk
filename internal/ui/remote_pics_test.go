@@ -187,6 +187,8 @@ func TestGeneralPictures(t *testing.T) {
 	h := newHarness(t)
 	f := remoteOn(t, h, "full")
 	h.u.b.Add(h.u.b.Column("In progress"), kanban.Card{Title: "Fix login", Org: "Acme", Status: kanban.StatusWorking, Labels: []string{"auth"}})
+	h.u.b.Add(h.u.b.Column("Review"), kanban.Card{Title: "Pick a color", Org: "Acme", Status: kanban.StatusWaiting})
+	h.u.b.Add(h.u.b.Column("Done"), kanban.Card{Title: "Ship it", Org: "Acme", Status: kanban.StatusDone})
 	h.u.save()
 	photo := func(text string) map[string]any {
 		t.Helper()

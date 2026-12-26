@@ -2702,4 +2702,14 @@ func TestCoverMessages(t *testing.T) {
 	if d.Size.Y == 0 || h.u.chatList.Position.Count != 4 {
 		t.Fatalf("drew %v, %d entries", d.Size, h.u.chatList.Position.Count)
 	}
+	h.u.chats[c.ID][3].Text = "Write  notes.md"
+	line := func(m kanban.ChatMsg) int { // as the archive and a subagent's view draw it, outside the tree
+		return h.draw(image.Pt(480, 3000), func(gtx layout.Context) layout.Dimensions { return h.u.message(gtx, c.ID, "m", m, false) }).Size.Y
+	}
+	plain := line(kanban.ChatMsg{Who: "tool", Text: "Read  main.go"})
+	for _, m := range h.u.chats[c.ID][1:4] {
+		if y := line(m); y <= plain {
+			t.Errorf("%s: %d high, no more than a plain tool's %d", m.Text, y, plain)
+		}
+	}
 }

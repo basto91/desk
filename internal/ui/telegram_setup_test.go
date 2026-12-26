@@ -77,12 +77,13 @@ func TestTelegramPart(t *testing.T) {
 	a.ed("phone_number").SetText("+10000000000")
 	h.draw(sz, w)
 	h.clickIn(sz, all, w, "tgMirrorAcme3") // Full
+	h.clickIn(sz, all, w, "tgAlertsAcme")
 	h.clickIn(sz, all, w, "tgMirrorGlobex1")
 	d.err = ""
 	h.u.saveConfig()
 	tg := orgs.TelegramSettings()
 	if tg.APIID != 123 || tg.APIHash.Token != "abc123" || tg.Number != "+10000000000" || tg.FolderName() != "Desk" || tg.Token != "T0K" || tg.Chat != 42 ||
-		tg.Orgs["Acme"].Mirror != orgs.MirrorFull || tg.Orgs["Globex"].Mirror != orgs.MirrorNotify {
+		tg.Orgs["Acme"].Mirror != orgs.MirrorFull || !tg.Orgs["Acme"].Alerts || tg.Orgs["Globex"].Mirror != orgs.MirrorNotify {
 		t.Fatalf("%+v", tg)
 	}
 	h.u.openConfig(cfgFolders) // reads back as saved

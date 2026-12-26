@@ -170,7 +170,7 @@ func (u *ui) gnPicAt(chat, thread int64, name, caption string, pic func() []byte
 	bot := u.phone.bot
 	parts := tgfmt.Split(tgfmt.Redact(md), tgfmt.RichMax)
 	caption = tgfmt.Redact(caption)
-	go func() {
+	u.phone.inOrder(chat, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
 		if _, err := bot.Media(ctx, tgbot.Out{Chat: chat, Thread: thread, Text: caption, Rows: rows}, "photo", name, pic()); err != nil {
@@ -178,7 +178,7 @@ func (u *ui) gnPicAt(chat, thread int64, name, caption string, pic func() []byte
 			return
 		}
 		u.gnParts(ctx, bot, chat, thread, parts, nil, "")
-	}()
+	})
 }
 
 // picCard is card c in a picture: its status in words and color, else its

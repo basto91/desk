@@ -65,6 +65,8 @@ day). A release's section here is its notes on GitHub. The format follows
   at the commas between links.
 - Card sessions no longer compact their conversation at nearly every turn: desk set Claude Code's
   compaction window as `400k`, which Claude Code before 2.1.304 misreads; it is `400000` now.
+- Desk's Telegram messages arrive in the order it wrote them: the Desk agent's question could come
+  before what it said first.
 - An infra pane whose shell's prompt fills its width (fish 3 cuts its prompt to fit) gets its
   command blocks, and so does a shell started inside it: the pane no longer looks busy for as long
   as that shell is open.
