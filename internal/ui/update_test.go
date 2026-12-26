@@ -107,3 +107,32 @@ func TestUpdateNotMac(t *testing.T) {
 		t.Fatalf("asked %d off macOS", asked.Load())
 	}
 }
+
+// TestUpdateChip: the chip opens the release's page; its × hides it for
+// that release, across a restart, until a newer one.
+func TestUpdateChip(t *testing.T) {
+	h := newHarness(t)
+	fakeUpdate(t, "2026.12.08", rel20, nil)
+	var opened []string
+	old := openURL
+	openURL = func(s string) { opened = append(opened, s) }
+	t.Cleanup(func() { openURL = old })
+	h.u.updateStart()
+	h.pumpUntil("the check", func() bool { return h.u.upd.checking == 0 })
+	h.clickButton("tbUpdate")
+	if len(opened) != 1 || opened[0] != rel20.Page {
+		t.Fatalf("opened %v", opened)
+	}
+	h.clickButton("tbUpdateX")
+	if h.u.upd.seen.Dismissed != "2026.12.20" || loadSeen().Dismissed != "2026.12.20" {
+		t.Fatalf("dismissed %+v, file %+v", h.u.upd.seen, loadSeen())
+	}
+	if h.u.updateChipShown() {
+		t.Fatal("the chip is still there")
+	}
+	h.u.updateGot(update.Release{Tag: "2026.12.21", Page: rel20.Page}, nil, false)
+	h.clickButton("tbUpdate") // a newer release brings it back
+	if len(opened) != 2 {
+		t.Fatalf("opened %v", opened)
+	}
+}

@@ -747,6 +747,7 @@ func (u *ui) toolbar(gtx layout.Context) layout.Dimensions {
 				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 					return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 				}),
+				layout.Rigid(u.updateChip),
 				layout.Rigid(u.claudeLoginChip),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					le, ok := u.lockedVault()

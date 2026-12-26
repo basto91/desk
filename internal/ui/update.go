@@ -9,7 +9,10 @@ import (
 	"runtime"
 	"time"
 
+	"gioui.org/layout"
+
 	"github.com/lfdominguez/desk/internal/orgs"
+	"github.com/lfdominguez/desk/internal/ui/kit"
 	"github.com/lfdominguez/desk/internal/update"
 )
 
@@ -121,4 +124,40 @@ func (u *ui) updateGot(rel update.Release, err error, manual bool) {
 		s.seen.save()
 		desktopNotify("desk "+rel.Tag+" is available", "Its release page is a click away on desk's toolbar.")
 	}
+}
+
+// updateChipShown is whether the toolbar shows the chip.
+func (u *ui) updateChipShown() bool { return u.upd.newer && u.upd.seen.Dismissed != u.upd.rel.Tag }
+
+// updateChip is the toolbar's word of a newer desk: a click opens its
+// release, × closes it until the next one.
+func (u *ui) updateChip(gtx layout.Context) layout.Dimensions {
+	if !u.updateChipShown() {
+		return layout.Dimensions{}
+	}
+	k, rel := u.k, u.upd.rel // captured: × changes seen while the row is laid out
+	in := layout.Inset{Top: 5, Bottom: 5, Left: 10, Right: 10}
+	return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				d, clicked := k.Button(gtx, "tbUpdate", kit.CPanelCard, kit.CHover, kit.RCtl, in, func(gtx layout.Context) layout.Dimensions {
+					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+						layout.Rigid(kit.Icon(13, kit.CGreen, kit.IcoDown)),
+						layout.Rigid(kit.HGap(6)),
+						layout.Rigid(k.Lbl("desk "+rel.Tag+" available", 12, kit.CText, kit.Medium(kit.Sans))))
+				})
+				if clicked {
+					openURL(rel.Page)
+				}
+				return d
+			}),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				d, clicked := k.Button(gtx, "tbUpdateX", kit.CPanelCard, kit.CHover, kit.RCtl, layout.UniformInset(6), kit.Icon(11, kit.CText3, kit.IcoX))
+				if clicked {
+					u.upd.seen.Dismissed = rel.Tag
+					u.upd.seen.save()
+				}
+				return d
+			}))
+	})
 }
