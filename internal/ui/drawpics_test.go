@@ -125,11 +125,14 @@ func TestDrawingPictures(t *testing.T) {
 	h.picture(win, "box", image.Rectangle{Min: image.Pt(int(a.X)-10, int(a.Y)-10), Max: image.Pt(int(a.X)+140, int(a.Y)+100)}, 0)
 	h.send(pointer.Event{Kind: pointer.Release, Source: pointer.Mouse, Position: a.Add(f32.Pt(120, 80))})
 
+	// below desk's toolbar (44dp and its line, at 1px a dp): its search and
+	// buttons aren't the drawing view's, and their text's pixels move under load
+	below := image.Rect(0, 45, h.size.X, h.size.Y)
 	st.ed.Select(r.ID)
 	for _, id := range []string{"drawFit", "drawTheme", "drawTool" + draw.ToolRectangle, "drawToBack"} {
 		b := h.areaOf(id) // leaves the pointer on it
 		h.frame()
-		h.picture(win, "tip-"+id, b.Inset(-90).Intersect(image.Rectangle{Max: h.size}), 120) // a tooltip's edge pixels move under load (seen: 57)
+		h.picture(win, "tip-"+id, b.Inset(-90).Intersect(below), 120) // a tooltip's edge pixels move under load (seen: 57)
 	}
 
 	empty := draw.NewScene()
@@ -150,5 +153,5 @@ func TestDrawingPictures(t *testing.T) {
 	h.picture(win, "list", list, 0)
 	bin := h.areaOf("drDel" + filepath.Join(h.u.drawingsDir("Acme"), "Wide.excalidraw"))
 	h.frame()
-	h.picture(win, "list-tip", bin.Inset(-90).Intersect(image.Rectangle{Max: h.size}), 120)
+	h.picture(win, "list-tip", bin.Inset(-90).Intersect(below), 120)
 }
