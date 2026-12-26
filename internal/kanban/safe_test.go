@@ -161,3 +161,30 @@ func TestLock(t *testing.T) {
 		t.Error("a lock onto a directory")
 	}
 }
+
+// TestToolEnd: a tool's outcome is a line of its own in the file, put back
+// on the latest open use of that id when the conversation is read.
+func TestToolEnd(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "c.jsonl")
+	at := time.Date(2026, 1, 2, 10, 0, 0, 0, time.UTC)
+	msgs := []ChatMsg{{Who: "tool", Text: "Read  a", Tool: "t1", At: at}, {Who: "tool", Text: "old", At: at}, {Who: "claude", Text: "ok", At: at}}
+	for _, m := range msgs {
+		if err := AppendChat(p, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	line, ok := EndTool(msgs, "t1", true, at.Add(5*time.Second))
+	if !ok || AppendChat(p, line) != nil {
+		t.Fatal("not ended")
+	}
+	for _, m := range [][]ChatMsg{msgs, LoadChat(p)} {
+		if len(m) != 3 || !m[0].Done || !m[0].Failed || m[0].Secs != 5 || m[1].Done {
+			t.Fatalf("%+v", m)
+		}
+	}
+	for _, id := range []string{"t1", "", "none"} { // ended already, an older log's, unknown
+		if _, ok := EndTool(msgs, id, false, at); ok {
+			t.Errorf("%q ended", id)
+		}
+	}
+}

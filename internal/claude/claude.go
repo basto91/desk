@@ -70,6 +70,8 @@ type Event struct {
 	Title   string   // tool: an Artifact use's title, if given; artifact: what it's called, "" unknown
 	Tool    string   // tool: the tool's name
 	To      string   // tool: SendMessage's addressee, a subagent (its task id) it resumes: its messages then name this tool use
+	Agent   string   // tool: an Agent call's subagent_type
+	Brief   string   // tool: what an Agent or SendMessage call tells the subagent
 	Cmd     string   // tool: a Bash call's whole command (Text cuts it short)
 	Detail  string   // tool: a Bash call's description, Claude's words for what it does
 	Path    string   // tool: the file an Edit or Write changed
@@ -265,6 +267,10 @@ func Parse(line []byte) []Event {
 					switch c.Name {
 					case "SendMessage":
 						e.To, _ = c.Input["to"].(string)
+						e.Brief, _ = c.Input["message"].(string)
+					case "Agent", "Task": // Task: its name in older Claude Codes
+						e.Agent, _ = c.Input["subagent_type"].(string)
+						e.Brief, _ = c.Input["prompt"].(string)
 					case "Bash":
 						e.Cmd, _ = c.Input["command"].(string)
 						e.Detail, _ = c.Input["description"].(string)

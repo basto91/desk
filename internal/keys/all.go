@@ -52,6 +52,8 @@ var All = []Binding{
 
 	{ID: "text.newline", Scope: "Typing", What: "A new line in a message box", Def: []Chord{{key.NameReturn, key.ModAlt}}},
 	{ID: "text.send", Scope: "Typing", What: "Send the message", Fixed: "↵"},
+	{ID: "chat.prev", Scope: "Typing", What: "Go to your previous prompt in the conversation", Def: []Chord{{key.NameUpArrow, key.ModAlt}}},
+	{ID: "chat.next", Scope: "Typing", What: "Go to your next prompt, then the end", Def: []Chord{{key.NameDownArrow, key.ModAlt}}},
 	{ID: "text.paste", Scope: "Typing", What: "Paste (an image is saved and linked)", Fixed: "Ctrl+V"},
 
 	{ID: "ask.allow", Scope: "Permission and question box", What: "Allow once", Fixed: "Y or ↵"},

@@ -65,7 +65,8 @@ func TestIconsDistinct(t *testing.T) {
 		"lock": IcoLock, "down": IcoDown, "trash": IcoTrash, "gear": IcoGear, "reload": IcoReload, "eye": IcoEye, "blocked": IcoBlocked, "ring": IcoRing,
 		"pointer": IcoPointer, "hand": IcoHand, "square": IcoSquare, "diamond": IcoDiamond, "circle": IcoCircle, "arrow": IcoArrow,
 		"line": IcoLine, "pencil": IcoPencil, "letter": IcoLetter, "eraser": IcoEraser, "undo": IcoUndo, "redo": IcoRedo, "moon": IcoMoon,
-		"copy": IcoCopy, "front": IcoFront, "forward": IcoForward, "backward": IcoBackward, "back": IcoBack, "fit": IcoFit, "minus": IcoMinus, "shapes": IcoShapes, "image": IcoImage, "frame": IcoFrame, "library": IcoLibrary}
+		"copy": IcoCopy, "front": IcoFront, "forward": IcoForward, "backward": IcoBackward, "back": IcoBack, "fit": IcoFit, "minus": IcoMinus, "shapes": IcoShapes, "image": IcoImage, "frame": IcoFrame, "library": IcoLibrary,
+		"right": IcoRight, "doc": IcoDoc, "docnew": IcoDocNew, "tools": IcoTools, "swap": IcoSwap, "reply": IcoReply, "user": IcoUser}
 	seen := map[string]string{}
 	for name, ico := range icons {
 		var ops op.Ops

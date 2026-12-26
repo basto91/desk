@@ -492,7 +492,7 @@ var demoFix = []demoStep{
 	{1500, demoDone("t2"), false},
 	{400, demoUsage(41000), false},
 	{700, demoText("It fails: the retry resends the expired token. I'll have a subagent check how the other services refresh it."), false},
-	{700, demoTool("t3", "Agent", map[string]any{"description": "Find how tokens are refreshed", "subagent_type": "Explore"}, ""), false},
+	{700, demoTool("t3", "Agent", map[string]any{"description": "Find how tokens are refreshed", "subagent_type": "Explore", "prompt": "Find every place that refreshes an access token and how."}, ""), false},
 	{200, `{"type":"system","subtype":"task_started","task_id":"a1","tool_use_id":"t3","description":"Find how tokens are refreshed","subagent_type":"Explore","task_type":"local_agent","prompt":"Find every place that refreshes an access token and how."}`, false},
 	{700, demoTool("s1", "Grep", map[string]any{"pattern": "RefreshToken"}, "t3"), false},
 	{500, `{"type":"system","subtype":"task_progress","task_id":"a1","description":"Reading internal/auth/refresh.go","usage":{"total_tokens":9200,"tool_uses":2}}`, false},

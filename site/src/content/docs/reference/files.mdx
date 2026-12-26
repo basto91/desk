@@ -18,7 +18,7 @@ To try something without touching your real board, point `XDG_DATA_HOME` and `DE
 | `board.json` | The board: columns, cards, their links and session stats, each card's moves between columns, the archive. Saved as you go, atomically (written to `board.json.tmp`, synced to disk, then renamed), so neither a crash nor a power cut leaves half a board. A missing file starts a fresh board. |
 | `board.json.bak` | An earlier board, at most about an hour older than the last save before it: kept so a spoiled board leaves the one from before. When `board.json` doesn't read, desk opens this one instead. To go back to it by hand, quit desk and copy it over `board.json`. |
 | `board.json.lock` | Held while desk runs, so only one desk at a time works on the board: a second one tells you desk is already running and quits. |
-| `chats/<card>.jsonl` | Each card's conversation, one message per line. |
+| `chats/<card>.jsonl` | Each card's conversation, one message per line, and a line for how each tool ended. |
 | `telegram-claude.txt` | An older desk's [desk Claude](/sessions/desk-control/#the-desk-claude) session: the [Desk agent](/sessions/desk-agent/) carries it on and removes the file. The Desk agent's own session is kept in `board.json`, as a card's (an off-board card marked `desk`), and its conversation in `chats/<its id>.jsonl`. |
 | `telegram-widget.json` | The `/widget` message in the General chat, so it keeps following the board after a restart. 0600. |
 | `telegram.json` | [Desk Control](/sessions/desk-control/)'s topics: for each card, its group, topic, pinned header and how much of its conversation went there. 0600. |

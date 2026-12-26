@@ -13,12 +13,13 @@ Press <kbd>Esc</kbd> or the **×** to close the panel. The session keeps running
 
 ## The header
 
-The header names the card. It shows the card's key, its status, the account the session runs
-under, its title and folder, the status line, the links, and the session's figures so far.
+The header names the card. It shows the card's key and title, its status, and then in rows as wide
+as the panel: the account the session runs under, its folder, the links and artifacts, the session's
+figures so far, and **Fold all**.
 
 <figure class="cut">
 
-![The panel's header: DESK-5, Your turn, Claude · Default account, the title, ~/Work/Globex/billing, the status line, the PR #88 chip and "6 turns · 182k tokens · $1.84"](../../../assets/shots/sess-panel-header.png)
+![The panel's header: DESK-5, the title, the status line, Claude · Default account, ~/Work/Globex/billing, the PR #88 chip, "6 turns · 182k tokens · $1.84" and Fold all](../../../assets/shots/sess-panel-header.png)
 
 <figcaption>The header of a card waiting for your answer, with one pull request linked.</figcaption>
 </figure>
@@ -30,10 +31,12 @@ under, its title and folder, the status line, the links, and the session's figur
   Claude runs there with `--permission-mode auto`. The organization's own folder is added
   too, so its `.claude/skills` load.
 - **The status line** says why the card is where it is, for example "Your turn: Which bucket region
-  should the exports use?".
+  should the exports use?". While Claude waits for a permission or an answer, the box above the
+  message box says it instead.
 - **Link chips** show each link with its live state. Click one to open it in your browser.
-  Artifacts the session publishes are listed under the links, by their titles, as "_title_ · open in the browser".
+  Artifacts the session publishes come after the links, by their titles, as "_title_ · open in the browser".
 - **Turns, tokens and cost** of the session so far. See [Tokens, cost and limits](/sessions/usage/).
+- **Fold all** closes every open group of the conversation, and **Unfold all** opens them.
 
 The icons at the right end act on the card:
 
@@ -64,21 +67,52 @@ below instead.
 
 ## The conversation
 
-The conversation reads top to bottom, newest last. It holds your messages, Claude's replies and
-a line for every tool Claude uses.
+The conversation reads top to bottom, newest last, as a tree: a line runs down the left, and each
+thing that happened hangs from it with its icon.
+
+![The full window of DESK-3: the prompt "Start working on this card." as a blue band, then Claude's replies, two Tools called rows, and a subagent's brief, work and final answer](../../../assets/shots/sess-agents.png)
+
+- **Your prompts** are blue bands across the whole width. Each one starts a section.
+  Your answers to Claude's questions and permission requests are small rows instead.
+- **Claude** has a spark, its name in orange and its reply.
+- **Tools called** groups the tools Claude used in a row.
+- **What Claudes tell each other** has two arrows: "Claude to Explore" is what the session asked a
+  subagent, and a note from the infra Claude, the workspace's, a department lead or an autopilot
+  looks the same. A long one shows its first lines, and **More** the rest.
+- **What a subagent answers** has an arrow coming back. While it works, "Explore, so far" is one line
+  with what it is on now, and a click shows its own tools and messages. Its **final answer** always shows
+  whole.
+
+### Finding your prompts
+
+While you read a long section, its prompt stays at the top on one line. Click it to go back to where
+the section starts. <kbd>Alt</kbd>+<kbd>↑</kbd> goes to your previous prompt and
+<kbd>Alt</kbd>+<kbd>↓</kbd> to the next one, and after the last to the end. You can
+[change both keys](/reference/keys/#changing-shortcuts).
+
+### Tools
+
+A **Tools called** row says how many of each kind there were, how many failed, and how long they
+took. Click it to open or close it. It opens by itself while Claude is still using tools, and stays
+open when one failed. Once Claude goes on, it folds. One tool alone has no group.
 
 <figure class="cut">
 
-![Two tool lines: Read billing/export/writer.go, then Bash go test ./export/... with "Run the exporter's tests before changing it" and Explain](../../../assets/shots/sess-panel-tools.png)
+![A Tools called row, open: Read billing/export/writer.go, then Bash go test ./export/... with "Run the exporter's tests before changing it" and Explain](../../../assets/shots/sess-panel-tools.png)
 
-<figcaption>Tool lines start with <code>&gt;</code>. A shell command also says, in Claude's words, what it does.</figcaption>
+<figcaption>An open group. A shell command also says, in Claude's words, what it does.</figcaption>
 </figure>
 
-A tool line names the tool and its most telling input: the file read, the pattern searched, the
-command run. A shell command adds Claude's plain description of it, and **Explain** has Haiku take
-it apart (see [Shell commands](/sessions/shell/#shell-commands-explained)). A file change shows
-as a [diff](/sessions/diffs/), which opens in the card's [workspace](/sessions/workspace/), and a
-subagent's work shows in the [subagents bar](/sessions/subagents/).
+Each tool has its own icon, its name and its most telling input: the file read (from the card's
+folder), the pattern searched, the command run. Its end says how it went: the time it took, **running**,
+**waiting for you**, or **failed**. Conversations from before desk kept this show no times.
+
+A shell command adds Claude's plain description of it, and **Explain** has Haiku take
+it apart (see [Shell commands](/sessions/shell/#shell-commands-explained)). A file change shows how
+many lines it adds and removes, and a click opens it as a [diff](/sessions/diffs/). A subagent
+also shows in the [subagents bar](/sessions/subagents/).
+
+### Claude's replies
 
 Claude's replies are drawn from their Markdown: headings, lists, tables, quotes, links and code
 with its highlighting (a code block inside a list item stays in the list, under the item's text).
@@ -145,7 +179,7 @@ When a turn ends without any of these, the card is your turn.
 
 ## The message box
 
-Type in the box at the foot of the panel and press <kbd>Enter</kbd> or **Send**.
+Type after the **›** at the foot of the panel and press <kbd>Enter</kbd> or **Send**.
 <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd> adds a new line. <kbd>Esc</kbd> leaves the box.
 
 What you write and don't send stays with its card: open another card's session, or another view,

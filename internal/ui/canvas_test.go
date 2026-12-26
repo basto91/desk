@@ -819,7 +819,7 @@ func TestCanvasPanZoom(t *testing.T) {
 	}
 	h.send(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: a.Add(f32.Pt(60, 30))},
 		pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Buttons: pointer.ButtonPrimary, Position: a.Add(f32.Pt(80, 40))})
-	if !v.panning || v.pan != fitted.Add(f32.Pt(78, 40)) || v.auto || v.hover != "" {
+	if off := v.pan.Sub(fitted.Add(f32.Pt(78, 40))); !v.panning || math.Hypot(float64(off.X), float64(off.Y)) > .01 || v.auto || v.hover != "" {
 		t.Fatalf("drag: pan %v (from %v), panning %v", v.pan, fitted, v.panning)
 	}
 	if h.r.Cursor() != pointer.CursorGrabbing {
@@ -851,6 +851,8 @@ func TestCanvasPanZoom(t *testing.T) {
 	if v.hover != "main" || h.r.Cursor() != pointer.CursorPointer {
 		t.Fatalf("hover %q, cursor %v", v.hover, h.r.Cursor())
 	}
+	done := h.cvAt(c.ID, "done")
+	h.send(pointer.Event{Kind: pointer.Scroll, Source: pointer.Mouse, Position: at, Scroll: done.Sub(at)}) // zoomed in, it can be out of the window
 	h.send(pointer.Event{Kind: pointer.Move, Source: pointer.Mouse, Position: h.cvAt(c.ID, "done")})
 	if v.hover != "done" || h.r.Cursor() != pointer.CursorDefault {
 		t.Fatalf("over Done (nothing to open): hover %q, cursor %v", v.hover, h.r.Cursor())

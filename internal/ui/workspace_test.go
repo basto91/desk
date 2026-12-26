@@ -499,6 +499,7 @@ func TestOpenInWorkspace(t *testing.T) {
 	p := filepath.Join(dir, "main.go")
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "tool", Text: "Edit main.go", Path: p, Edits: []kanban.Edit{{Old: "\tprintln(\"bye\")\n", New: "\tprintln(\"hi\")\n"}}})
 	h.u.openSession(c.ID)
+	h.clickButton("diff" + c.ID + "-0") // its change starts folded
 	h.clickButton("diffWS" + c.ID + "-0")
 	if h.u.view != "ws:"+c.ID {
 		t.Fatalf("view %q", h.u.view)

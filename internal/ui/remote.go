@@ -444,7 +444,7 @@ func (u *ui) rmPosts(id, mode string, msgs []kanban.ChatMsg, open *rmTools) (pos
 		case m.Who == "you" && u.rm.from[id] != "" && m.Text == u.rm.from[id]:
 			delete(u.rm.from, id) // it came from the topic
 			continue
-		case text == "":
+		case text == "", m.Who == "agent": // a subagent's answer is for its Claude, whose reply follows
 			continue
 		case m.Who == "tool":
 			if mode == orgs.MirrorFull {

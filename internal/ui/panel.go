@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"gioui.org/font"
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/io/pointer"
@@ -177,6 +178,7 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 	pn := u.pane                                                                       // the window whose box the image goes in, when the clipboard answers
 	u.pasteImage(gtx, &u.chatIn, &u.chatPaste, func() bool { return true }, pn.attach) // one box for every card, the panel's and the session view's
 	kit.Newline(gtx, &u.chatIn)
+	u.promptKeys(gtx, id)
 	for {
 		ev, ok := u.chatIn.Update(gtx)
 		if !ok {
@@ -205,42 +207,51 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 	header := func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 10, Bottom: 12, Left: 16, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X
-			top := []layout.FlexChild{layout.Rigid(k.Lbl(c.Key(), 12, kit.CText3, kit.Mono))}
-			if sc, ok := statusColor[c.Status]; ok {
+			top := []layout.FlexChild{layout.Rigid(k.Lbl(c.Key(), 12, kit.CText2, kit.Mono))}
+			var chips []layout.Widget // all else about the session, in rows as wide as the pane
+			_, _, _, says := statusLine(*c)
+			says = says && c.Note != "" && u.asks[id] == nil // an open request says it itself, over the message box
+			if sc, ok := statusColor[c.Status]; ok && !says {
 				top = append(top, layout.Rigid(kit.HGap(8)), layout.Rigid(k.Pill(statusName[c.Status], sc, kit.Mix(sc, kit.CPanel, .82))))
 			}
+			if full {
+				top = append(top, layout.Rigid(kit.HGap(10)), layout.Flexed(1, k.LblFill(cardTitle(c), 14, kit.CText, kit.Semi(kit.Sans))))
+			}
 			if c.Agent != "" {
-				top = append(top, layout.Rigid(kit.HGap(8)), layout.Rigid(k.Pill("Agent · "+c.Agent, pastels[0], kit.Mix(pastels[0], kit.CPanel, .84))))
+				chips = append(chips, k.Pill("Agent · "+c.Agent, pastels[0], kit.Mix(pastels[0], kit.CPanel, .84)))
 			}
 			if t, ok := u.cardTask(c.Key()); ok { // its server work: a click shows the infra session on it
-				top = append(top, layout.Rigid(kit.HGap(8)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				chips = append(chips, func(gtx layout.Context) layout.Dimensions {
 					d, ok := k.Button(gtx, "pnTask"+id, kit.Mix(kit.COrange, kit.CPanel, .84), kit.Mix(kit.COrange, kit.CPanel, .74), kit.RCtl, layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8},
 						k.Lbl(fmt.Sprintf("⇄ %s infra · task %d", t.Org, t.ID), 12, kit.COrange, kit.Medium(kit.Sans)))
 					if ok {
 						act = func() { u.showTask(t) }
 					}
 					return d
-				}))
+				})
 			}
 			if org := u.cardInfra[id]; full && u.infra != nil && u.infraOrg(org) != nil { // the infra session beside the chat, or not
 				label := "Chat only"
 				if u.noSplit[id] {
 					label = "Split with " + org + " servers"
 				}
-				top = append(top, layout.Rigid(kit.HGap(8)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				chips = append(chips, func(gtx layout.Context) layout.Dimensions {
 					d, ok := k.Button(gtx, "pnSplit"+id, kit.CPanelCard, kit.CHover, kit.RCtl, layout.Inset{Top: 3, Bottom: 3, Left: 8, Right: 8}, k.Lbl(label, 12, kit.CText2, kit.Medium(kit.Sans)))
 					if ok {
 						act = func() { u.noSplit[id] = !u.noSplit[id]; u.tkGen++ }
 					}
 					return d
-				}))
+				})
 			}
 			acct := "Claude · " + u.accountName(c.Org)
 			if c.Desk {
 				acct = "Claude · your own profile · every organization"
 			}
-			top = append(top, layout.Rigid(kit.HGap(8)), layout.Rigid(k.Pill(acct, kit.CText2, kit.CPanelCard))) // last: the one to cut
-			// pills: what's left after the buttons, clipped: a long account name never pushes them off
+			low := func(w layout.Widget) layout.Widget { // a pill as low as the links beside it
+				return func(gtx layout.Context) layout.Dimensions { return layout.Inset{Top: 2}.Layout(gtx, w) }
+			}
+			chips = append(chips, low(k.Pill(acct, kit.CText2, kit.CPanelCard)))
+			// pills: what's left after the buttons, clipped: they never push them off
 			pills := top
 			top = []layout.FlexChild{layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
 				defer clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops).Pop()
@@ -308,18 +319,23 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 			} else if c.Desk {
 				where = "desk itself: the board, its settings and every organization's"
 			}
+			plain := func(s string, f font.Font) layout.Widget { // beside pills: as low as their words
+				return func(gtx layout.Context) layout.Dimensions {
+					return layout.Inset{Top: 3, Right: 4}.Layout(gtx, k.Lbl(s, 12, kit.CText2, f))
+				}
+			}
+			chips = append(chips, plain(where, kit.Mono))
 			kids := []layout.FlexChild{
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, top...)
 				}),
-				layout.Rigid(kit.VGap(6)),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					return k.Label(gtx, cardTitle(c), 16, kit.CText, kit.Semi(kit.Sans), 3)
-				}),
-				layout.Rigid(kit.VGap(4)),
-				layout.Rigid(k.Lbl(where, 12, kit.CText3, kit.Mono)),
 			}
-			if ico, s, sc, ok := statusLine(*c); ok && c.Note != "" {
+			if !full { // no room beside its buttons
+				kids = append(kids, layout.Rigid(kit.VGap(4)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					return k.Label(gtx, cardTitle(c), 15, kit.CText, kit.Semi(kit.Sans), 3)
+				}))
+			}
+			if ico, s, sc, _ := statusLine(*c); says {
 				kids = append(kids, layout.Rigid(kit.VGap(8)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{}.Layout(gtx,
 						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -329,18 +345,18 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 				}))
 			}
 			for _, l := range c.Links {
-				kids = append(kids, layout.Rigid(kit.VGap(5)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					d, ok := k.Button(gtx, "pnLink"+c.ID+l.URL, color.NRGBA{}, color.NRGBA{}, 3, layout.Inset{}, u.linkChip(l))
+				chips = append(chips, func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.Button(gtx, "pnLink"+c.ID+l.URL, color.NRGBA{}, color.NRGBA{}, 3, layout.Inset{Top: 1}, u.linkChip(l))
 					if ok {
 						openURL(l.URL)
 					}
 					return d
-				}))
+				})
 			}
 			kids = append(kids, u.pilotHead(c, &act)...)
 			for _, a := range c.Artifacts {
-				kids = append(kids, layout.Rigid(kit.VGap(5)), layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-					d, ok := k.Button(gtx, "pnArt"+c.ID+a, color.NRGBA{}, color.NRGBA{}, 3, layout.Inset{}, func(gtx layout.Context) layout.Dimensions {
+				chips = append(chips, func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.Button(gtx, "pnArt"+c.ID+a, color.NRGBA{}, color.NRGBA{}, 3, layout.Inset{Top: 3}, func(gtx layout.Context) layout.Dimensions {
 						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 							layout.Rigid(kit.Icon(13, kit.CPurple, kit.IcoLink)), layout.Rigid(kit.HGap(6)),
 							layout.Rigid(k.Lbl(artifactName(c, a)+" · open in the browser", 12, kit.CAccText, kit.Sans)))
@@ -350,12 +366,25 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 						openURL(a)
 					}
 					return d
-				}))
+				})
 			}
 			if s := c.Session; s.Turns > 0 {
-				kids = append(kids, layout.Rigid(kit.VGap(8)), layout.Rigid(k.Lbl(
-					fmt.Sprintf("%d turns · %s tokens · $%.2f", s.Turns, tokens(s.Tokens), s.Cost), 11, kit.CText3, kit.Sans)))
+				chips = append(chips, plain(fmt.Sprintf("%d turns · %s tokens · $%.2f", s.Turns, tokens(s.Tokens), s.Cost), kit.Sans))
 			}
+			if rows := u.treeRows(id); folds(rows) && u.sub == "" && !u.canvasMode(c, full) {
+				label := "Unfold all"
+				if anyOpen(rows, u.treeOpen) {
+					label = "Fold all"
+				}
+				chips = append(chips, func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.Button(gtx, "pnFold"+id, color.NRGBA{}, kit.CHover, kit.RCtl, layout.Inset{Top: 3, Bottom: 3, Left: 6, Right: 6}, k.Lbl(label, 12, kit.CAccText, kit.Semi(kit.Sans)))
+					if ok {
+						act = func() { u.foldAll(id) }
+					}
+					return d
+				})
+			}
+			kids = append(kids, layout.Rigid(kit.VGap(6)), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return kit.Wrap(gtx, 6, chips) }))
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		})
 	}
@@ -406,18 +435,7 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 					}))
 			})
 		}
-		return u.chatList.Layout(gtx, n, func(gtx layout.Context, i int) layout.Dimensions {
-			in := layout.Inset{Top: 6, Bottom: 6, Left: 16, Right: 16}
-			if i == 0 {
-				in.Top = 14
-			}
-			if i == n-1 {
-				in.Bottom = 14
-			}
-			return in.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-				return u.message(gtx, id, fmt.Sprintf("%s-%d", id, i), msgs[i], i > 0 && msgs[i-1].Who == msgs[i].Who)
-			})
-		})
+		return u.treeView(gtx, id)
 	}
 	if t := u.subOf(id); t != nil {
 		body = func(gtx layout.Context) layout.Dimensions { return u.subBody(gtx, id, t, &act) }
@@ -475,15 +493,12 @@ func (u *ui) composer(gtx layout.Context, c *kanban.Card) layout.Dimensions {
 	u.chatIn.ReadOnly = running
 	shell := bang(u.chatIn.Text()) != "" && !running && !u.hasImgs() // "!": the user's own command, run directly: the box warns (not with images: those go to Claude)
 	return layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 12}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
-		rim, fill, face, fg := kit.CLine, kit.CPane, kit.Sans, kit.CText
+		mark, fill, face, fg := kit.CText3, kit.CPanel, kit.Sans, kit.CText // no box: a prompt's mark and the words, on the pane
 		if gtx.Focused(&u.chatIn) {
-			rim = kit.CAcc
+			mark = kit.CAccText
 		}
 		if shell {
-			rim, fill, face, fg = kit.COrange, kit.COrangeSoft, kit.Mono, kit.COrange
-		}
-		if running {
-			rim, fill = kit.CLine, kit.CPanel
+			mark, fill, face, fg = kit.COrange, kit.COrangeSoft, kit.Mono, kit.COrange
 		}
 		var kids []layout.FlexChild
 		if shell {
@@ -499,8 +514,7 @@ func (u *ui) composer(gtx layout.Context, c *kanban.Card) layout.Dimensions {
 		}
 		kids = append(kids,
 			layout.Rigid(u.imgStrip),
-			layout.Rigid(kit.Boxed(fill, rim, kit.RCard, layout.Inset{Top: 10, Bottom: 10, Left: 12, Right: 12}, func(gtx layout.Context) layout.Dimensions {
-				gtx.Constraints.Min = image.Pt(gtx.Constraints.Max.X, gtx.Dp(44))
+			layout.Rigid(kit.Boxed(fill, color.NRGBA{}, kit.RCtl, layout.Inset{Top: 6, Bottom: 6, Left: 6, Right: 6}, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Max.Y = gtx.Dp(200)
 				hint := "Message Claude… (! runs a shell command)"
 				switch {
@@ -509,7 +523,12 @@ func (u *ui) composer(gtx layout.Context, c *kanban.Card) layout.Dimensions {
 				case working:
 					hint = "Claude is working; your message goes next"
 				}
-				return u.badged(gtx, func(gtx layout.Context) layout.Dimensions { return k.Editor(gtx, &u.chatIn, hint, chatSp, face, fg) })
+				return layout.Flex{}.Layout(gtx,
+					layout.Rigid(k.Lbl("›", chatSp+1, mark, kit.Bold(kit.Mono))), layout.Rigid(kit.HGap(10)),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						gtx.Constraints.Min.Y = gtx.Dp(24)
+						return u.badged(gtx, func(gtx layout.Context) layout.Dimensions { return k.Editor(gtx, &u.chatIn, hint, chatSp, face, fg) })
+					}))
 			})),
 			layout.Rigid(kit.VGap(8)),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
@@ -584,6 +603,33 @@ const (
 	chatLead         = 1.3
 )
 
+// speaker is who entry m is from, and their color. prompt: what the session
+// asked a subagent; peer: what the infra Claude sent; workspace: the
+// workspace Claude's to the card's; main: the card's to it; lead: a
+// department lead's answer; pilot: between an autopilot and its cards;
+// agent: a subagent's final answer.
+func speaker(m kanban.ChatMsg) (string, color.NRGBA) {
+	switch m.Who {
+	case "pilot":
+		return cmp.Or(m.Name, "Autopilot"), kit.CPurple
+	case "lead":
+		return cmp.Or(m.Name, "Department lead"), kit.Accents[6]
+	case "prompt":
+		return "Prompt", kit.CPurple
+	case "peer":
+		return "Infra Claude", kit.CGreen
+	case "workspace":
+		return "Workspace Claude", kit.Accents[5]
+	case "main":
+		return "Card's Claude", kit.COrange
+	case "agent":
+		return cmp.Or(m.Name, "Subagent") + ", final answer", agentC
+	case "claude":
+		return "Claude", kit.COrange
+	}
+	return "You", kit.CAccText
+}
+
 // message draws chat entry id; follow (same speaker as the one before)
 // drops the name line. Claude's replies are markdown; the rest selectable.
 func (u *ui) message(gtx layout.Context, card, id string, m kanban.ChatMsg, follow bool) layout.Dimensions {
@@ -643,7 +689,7 @@ func (u *ui) message(gtx layout.Context, card, id string, m kanban.ChatMsg, foll
 		line := func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, row...)
 		}
-		wrote1 := len(m.Edits) == 0 && m.Path != "" && strings.HasPrefix(m.Text, "Write")
+		wrote1 := isWrite(m)
 		if m.Detail == "" && (m.Cmd == "" || u.explains[m.Cmd] == nil) && len(m.Edits) == 0 && !wrote1 {
 			return line(gtx)
 		}
@@ -671,22 +717,8 @@ func (u *ui) message(gtx layout.Context, card, id string, m kanban.ChatMsg, foll
 			}))
 		}
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
-	case "you", "prompt", "peer", "workspace", "main", "lead", "pilot": // prompt: what the session asked a subagent; peer: what the infra Claude sent; workspace: the workspace Claude's to the card's; main: the card's to it; lead: a department lead's answer; pilot: between an autopilot and its cards
-		who, wc := "You", kit.CAccText
-		switch m.Who {
-		case "pilot":
-			who, wc = cmp.Or(m.Name, "Autopilot"), kit.CPurple
-		case "lead":
-			who, wc = cmp.Or(m.Name, "Department lead"), kit.Accents[6]
-		case "prompt":
-			who, wc = "Prompt", kit.CPurple
-		case "peer":
-			who, wc = "Infra Claude", kit.CGreen
-		case "workspace":
-			who, wc = "Workspace Claude", kit.Accents[5]
-		case "main":
-			who, wc = "Card's Claude", kit.COrange
-		}
+	case "you", "prompt", "peer", "workspace", "main", "lead", "pilot":
+		who, wc := speaker(m)
 		return layout.Flex{Axis: layout.Vertical}.Layout(gtx, head(who, wc),
 			layout.Rigid(kit.Boxed(kit.CPanelCard, color.NRGBA{}, kit.RCard, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
 				gtx.Constraints.Min.X = gtx.Constraints.Max.X
@@ -705,8 +737,9 @@ func (u *ui) message(gtx layout.Context, card, id string, m kanban.ChatMsg, foll
 			return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 		}), layout.Rigid(tools)}
 		if !follow {
+			who, wc := speaker(m)
 			kids = append([]layout.FlexChild{
-				layout.Rigid(k.Lbl("Claude", chatSp-1, kit.COrange, kit.Semi(kit.Sans))),
+				layout.Rigid(k.Lbl(who, chatSp-1, wc, kit.Semi(kit.Sans))),
 				layout.Rigid(kit.HGap(8)),
 				layout.Rigid(k.Lbl(ago(m.At, time.Now()), chatSp-2, kit.CText3, kit.Sans)),
 			}, kids...)

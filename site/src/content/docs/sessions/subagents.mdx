@@ -6,6 +6,9 @@ description: The bar that says what a session's subagents and background shells 
 Claude can hand part of its work to a subagent, or leave a command running in a background shell.
 desk follows both: a bar under the header says what runs, and a rail lists each one with its details.
 
+The conversation shows a subagent too: what Claude asked it, its work so far (folded) and its final
+answer. See [The conversation](/sessions/panel/#the-conversation).
+
 ## The bar under the header
 
 While a session has subagents or background shells, a bar shows under its header. It says what runs
@@ -111,5 +114,6 @@ finish, Claude takes a turn of its own with their results.
 
 :::note
 desk keeps subagents and shells in memory only. After you restart desk, the conversation is all
-there, but the rail starts empty.
+there with each subagent's brief and final answer, but the rail starts empty and a subagent's own
+tools are gone.
 :::

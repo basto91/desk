@@ -6,6 +6,22 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The conversation is an activity tree.** A session reads down one line, each thing with its icon.
+  Your prompts are blue bands across the whole width, so they're easy to find. Tools used in a row
+  fold under **Tools called**, with how many of each kind, how long they took and what failed. What
+  Claude asks a subagent, the subagent's work so far (folded) and its final answer are rows of their own.
+- The prompt you're reading under stays pinned at the top, and **Alt+↑** / **Alt+↓** go to your
+  previous and next prompt.
+- **Fold all** / **Unfold all** in a session's header.
+
+### Changed
+
+- An Edit starts folded, with its **+4 −3**: click it for the diff.
+- A session's header is shorter: its account, folder, links, artifacts and figures share rows, and
+  the status shows once. The message box is a plain line on the pane.
+
 ### Fixed
 
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of

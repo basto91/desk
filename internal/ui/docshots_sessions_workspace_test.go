@@ -80,5 +80,6 @@ func sessWSChange(s *shooter) string {
 	}
 	s.u.openSession(id)
 	s.settle()
+	s.click("diff" + id + "-1") // the change starts folded
 	return id
 }

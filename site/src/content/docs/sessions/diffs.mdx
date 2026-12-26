@@ -3,14 +3,22 @@ title: File changes
 description: How every change Claude makes to a file shows as a highlighted diff, in unified, split or word view, and how a new file shows its size.
 ---
 
-Every Edit Claude makes shows in the conversation as a diff, over the code's own highlighting.
-A file Claude writes whole shows its size instead.
+Every Edit Claude makes is a line of the conversation, with how many lines it adds and removes. Click
+it to open the change as a diff, over the code's own highlighting. A file Claude writes whole shows
+its size instead.
 
-![DESK-3's full window with two edits as diffs and a written file](../../../assets/shots/sess-diffs.png)
+<figure class="cut">
+
+![A Tools called group, open: Edit internal/config/config.go +1 −1, Edit internal/api/router.go +4 −3, and Write internal/ratelimit/limiter.go with 84 lines, 2.3 KB](../../../assets/shots/sess-tree-run.png)
+
+<figcaption>The changes start folded, inside their <a href="/sessions/panel/#tools">Tools called</a> group.</figcaption>
+</figure>
+
+![DESK-3's full window with two edits opened as diffs and a written file](../../../assets/shots/sess-diffs.png)
 
 ## A diff
 
-A diff sits under its Edit tool line. Its header has the file's path, how many lines it adds and
+A diff opens under its Edit line, and another click closes it. Its header has the file's path, how many lines it adds and
 removes (**+4 −3**), and the view switch: **Auto**, **Unified**, **Split** and **Words**.
 
 The rows are drawn in the code's colors, picked by the file's extension. Removed lines have a red
@@ -76,12 +84,12 @@ again. An Edit with several changes shows them in one diff, with **⋯** between
 
 ## A written file
 
-When Claude writes a file whole (Write), the conversation doesn't show its text. It shows its name,
-its lines and its size: "Wrote limiter.go with 84 lines · 2.3 KB".
+When Claude writes a file whole (Write), the conversation doesn't show its text. It shows its path,
+its lines and its size: "84 lines · 2.3 KB".
 
 <figure class="cut">
 
-![The tool line "Write internal/ratelimit/limiter.go" and "Wrote limiter.go with 84 lines · 2.3 KB"](../../../assets/shots/sess-diffs-write.png)
+![The tool line "Write internal/ratelimit/limiter.go 84 lines · 2.3 KB"](../../../assets/shots/sess-diffs-write.png)
 
 <figcaption>A new file: its size, not its text.</figcaption>
 </figure>
