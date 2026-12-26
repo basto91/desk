@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"gioui.org/io/key"
 
+	"github.com/lfdominguez/desk/internal/claude"
 	"github.com/lfdominguez/desk/internal/kanban"
 )
 
@@ -104,5 +106,23 @@ func TestDeskOrgAdd(t *testing.T) {
 	}
 	if _, err := h.u.deskAddOrg(t.TempDir()); err == nil {
 		t.Fatal("added a folder outside")
+	}
+}
+
+// TestDeskToolsSetup: the Desk agent's wizard lists the wizards, its
+// org_add makes a named folder no search folder has yet, and asks first.
+func TestDeskToolsSetup(t *testing.T) {
+	h := newHarness(t)
+	if s, ok := h.tool("desk:", "wizard", `{}`); !ok || !strings.Contains(s, "- ") {
+		t.Fatalf("wizards %v %q", ok, s)
+	}
+	if s, ok := h.tool("desk:", "org_add", `{"path":"Soylent"}`); !ok || !strings.HasPrefix(s, "Soylent is an organization now") {
+		t.Fatalf("org_add %v %q", ok, s)
+	}
+	if _, err := os.Stat(filepath.Join(h.u.root, "Soylent", ".desk", "desk.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if s := h.u.deskAsk(&claude.Request{Tool: "mcp__desk__org_add", Input: json.RawMessage(`{"path":"Vandelay"}`)}); s != "Add the organization Vandelay" {
+		t.Fatalf("permission line %q", s)
 	}
 }

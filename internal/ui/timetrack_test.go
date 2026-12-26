@@ -259,3 +259,33 @@ func TestDeskTimeReport(t *testing.T) {
 		t.Fatal("a bad range accepted")
 	}
 }
+
+// TestTimeViewPhases: a month's bars name their days by date, a day's
+// Claude time and the span being measured count, and the cards finished
+// show their phases with cycle and lead time.
+func TestTimeViewPhases(t *testing.T) {
+	h := newHarness(t)
+	now := time.Date(2026, 3, 20, 12, 0, 0, 0, time.Local)
+	defer func(f func() time.Time) { timeNow = f }(timeNow)
+	timeNow = func() time.Time { return now }
+	done := 0
+	for i, c := range h.u.b.Columns {
+		if c.Title == "Done" {
+			done = i
+		}
+	}
+	at := func(hours float64) time.Time { return now.Add(time.Duration(hours * float64(time.Hour))) }
+	c := h.u.b.Add(done, kanban.Card{Title: "Fix login", Org: "Acme", Created: at(-50), Finished: at(-2)})
+	h.u.b.Card(c.ID).Moves = []kanban.Move{{"To do", at(-50)}, {"In progress", at(-30)}, {"Review", at(-10)}, {"Done", at(-2)}} // Add makes its own
+	h.u.save()
+	h.u.addTime(kanban.TimeEntry{Kind: kanban.TimeClaude, Card: c.ID, Org: "Acme", At: at(-3), Secs: 1800})
+	h.u.act = activeSpan{card: c.ID, org: "Acme", from: at(-0.5), last: now}
+	h.u.view, h.u.tmSpan = viewTime, 3
+	h.frame()
+	if !h.has("Phases of the cards finished") || !h.has("cycle time") || h.has("No card finished in this range.") {
+		t.Fatal("no phases")
+	}
+	if r := h.u.report(3, "", now); r.you != 30*time.Minute || r.claude != 30*time.Minute || len(r.phases) == 0 {
+		t.Fatalf("report %v %v %+v", r.you, r.claude, r.phases)
+	}
+}

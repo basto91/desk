@@ -3,7 +3,10 @@ package ui
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -247,6 +250,47 @@ func TestSecretSignIn(t *testing.T) {
 	}
 }
 
+// TestSecretBoxFails: Save with nothing typed does nothing, a file desk
+// can't write says so under the field, a sign-in that fails says why; an
+// account with a host is read for its token page.
+func TestSecretBoxFails(t *testing.T) {
+	h := newHarness(t)
+	replace(t, &githubClientID, "client")
+	replace(t, &oauthStart, func(context.Context, links.OAuth) (links.Device, error) {
+		return links.Device{}, errors.New("no network")
+	})
+	h.orgToml("Acme", "[[github]]\nhost = \"github.example.com\"\n[[github]]\nowners = [\"globex-org\"]\n")
+	out := secretCall(h, `{"org":"Acme","key":"github.0","label":"GitHub"}`)
+	if !strings.Contains(h.u.secret.page, "github.example.com") {
+		t.Errorf("page %q", h.u.secret.page)
+	}
+	h.clickButton("float:secSave")
+	if h.u.secret == nil {
+		t.Fatal("closed with nothing typed")
+	}
+	if os.Getuid() != 0 { // root writes anyway
+		dir := filepath.Dir(orgs.File(h.u.root, "Acme"))
+		os.Chmod(dir, 0o500)
+		h.u.secret.ed.SetText("ghp_x")
+		h.clickButton("float:secSave")
+		os.Chmod(dir, 0o755)
+		h.frame()
+		if h.u.secret == nil || !h.has("Not saved: ") {
+			t.Fatal("no Not saved")
+		}
+	}
+	h.clickButton("float:secCancel")
+	secretResult(h, out)
+
+	out = secretCall(h, `{"org":"Acme","key":"github.1","label":"GitHub"}`)
+	h.clickButton("float:secOAuth")
+	h.pumpUntil("the sign-in's failure", func() bool { return h.has("Sign-in with GitHub failed: no network") })
+	h.clickButton("float:secCancel")
+	if s := secretResult(h, out); !strings.HasPrefix(s, "Cancelled") {
+		t.Fatalf("told %q", s)
+	}
+}
+
 // TestSetupDesk: the palette's Set up desk and the Desk agent's empty
 // session's button open its floating card and ask for the quick start.
 func TestSetupDesk(t *testing.T) {
@@ -276,5 +320,34 @@ func TestSetupDesk(t *testing.T) {
 	h.clickButton("float:pnSetup")
 	if len(fakes) != 2 || !strings.Contains(fakes[1].prompts[0], setupAsk) {
 		t.Fatalf("the button: %d claudes", len(fakes))
+	}
+}
+
+// TestSetupStatusMore: search folders' switches, a folder that could be an
+// organization, an org under another's Claude account with servers, every
+// kind of account, and a logged-in Telegram account.
+func TestSetupStatusMore(t *testing.T) {
+	h := newHarness(t)
+	other := t.TempDir()
+	os.MkdirAll(filepath.Join(other, "Umbrella"), 0o755)
+	os.MkdirAll(filepath.Join(h.u.root, "Initech"), 0o755) // no .desk: skipped
+	writeAt(filepath.Join(h.u.root, "Acme", "api", ".desk", "desk.toml"), nil, 0o644)
+	writeAt(filepath.Join(h.u.root, "Acme", "api", ".desk", "ssh_config"), []byte("Host web1\n  HostName 192.0.2.10\n"), 0o644)
+	h.orgToml("Acme", "[[gitlab]]\ngroups = [\"globex-org\"]\n[[linear]]\nworkspace = \"globex\"\n[[bitbucket]]\nworkspace = \"globex\"\n"+
+		"[[nagios]]\nurl = \"https://mon.example.com/nagios\"\n[[vault]]\nname = \"pw\"\nkind = \"bitwarden\"\n")
+	if err := orgs.SaveSettingsRaw(map[string]any{
+		"folder":   []map[string]any{{"path": h.u.root, "depth": 2, "root": true}, {"path": other, "depth": 1, "all": true}},
+		"telegram": map[string]any{"api_id": 7}}); err != nil {
+		t.Fatal(err)
+	}
+	writeAt(orgs.TelegramSession(), []byte("session"), 0o600)
+	h.u.orgList = orgs.List(h.u.root)
+	s, _ := h.tool("desk:", "setup_status", `{}`)
+	for _, want := range []string{"the folder is an org)", "every subfolder)", "folders that could be one: Initech", "Umbrella",
+		"- api (", "Claude account Acme", "servers: 1 in", "GitLab globex-org (no token)", "Linear globex", "Bitbucket globex",
+		"Nagios https://mon.example.com/nagios", "vault pw", "your account for setup: logged in"} {
+		if !strings.Contains(s, want) {
+			t.Errorf("no %q in\n%s", want, s)
+		}
 	}
 }

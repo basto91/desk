@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"image"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -933,4 +934,26 @@ func gtxFor(h *harness) layout.Context {
 	gtx := gtxOf(800)
 	gtx.Source = h.r.Source()
 	return gtx
+}
+
+// TestDrawerPicks: the drawer's Status and Priority choices pick, and its
+// terminal button saves and opens the card's terminal.
+func TestDrawerPicks(t *testing.T) {
+	h := newHarness(t)
+	replace(t, &startTerm, func(*exec.Cmd, int, int, func()) (*term.Term, error) {
+		return term.Start(prog("raw"), 80, 24, func() {})
+	})
+	c := h.u.b.Add(0, kanban.Card{Title: "Fix login", Org: "Acme"})
+	h.u.open(c.ID)
+	h.frame()
+	h.clickButton("col2")
+	h.clickButton("prio3")
+	if s := h.u.edit; s == nil || s.col != 2 || s.prio != 3 {
+		t.Fatalf("picked %+v", s)
+	}
+	h.clickButton("shTerm")
+	if h.u.edit != nil || h.u.view != "term:"+c.ID || h.u.b.Card(c.ID).Priority != 3 {
+		t.Fatalf("terminal: view %q", h.u.view)
+	}
+	h.u.closeTerm(c.ID)
 }
