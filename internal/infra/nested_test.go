@@ -120,6 +120,9 @@ func TestNestedRealShell(t *testing.T) {
 	} {
 		t.Run(inner, func(t *testing.T) { nestedReal(t, inner, line) })
 	}
+	t.Run("wide", func(t *testing.T) { // a prompt that fills the row, as fish's does
+		nestedReal(t, "bash", "env PS1='"+strings.Repeat("w", 38)+"\\$ ' bash --norc -i")
+	})
 }
 
 func nestedReal(t *testing.T, inner, line string) {
@@ -146,17 +149,21 @@ func nestedReal(t *testing.T, inner, line string) {
 	term.Run("echo before", 10*time.Second)
 	wait("prompt", term.AtPrompt)
 	term.Input([]byte(line + "\r"))
-	if inner == "bash" { // fish 4 marks its own prompts: nothing to type
+	if inner == "bash" { // fish 4 marks its own prompts: nothing to type (fish 3 doesn't)
 		wait("the nested shell's integration", func() bool { term.mu.Lock(); defer term.mu.Unlock(); return term.nested })
 	}
-	wait("the nested prompt", term.AtPrompt)
+	wait("the nested prompt", func() bool { // the outer one shows until the line runs
+		term.mu.Lock()
+		defer term.mu.Unlock()
+		return term.cmd != "echo before" && term.idle()
+	})
 	if r := term.Run("echo inside", 10*time.Second); !strings.Contains(r.Text, "inside") {
 		t.Fatalf("run in the nested shell: %q", r.Text)
 	}
 	if bs := term.Blocks(); bs[len(bs)-1].Cmd != "echo inside" {
 		t.Errorf("blocks: %+v", bs)
 	}
-	if s := term.Unwrapped(); len(term.Find("__desk")) > 0 || len(term.Find("6975")) > 0 || len(term.Find("before")) == 0 || inner == "bash" && !strings.Contains(s, "top\n$ echo inside") {
+	if s := term.Unwrapped(); len(term.Find("__desk")) > 0 || len(term.Find("6975")) > 0 || len(term.Find("before")) == 0 || strings.Contains(line, "top") && !strings.Contains(s, "top\n$ echo inside") {
 		t.Errorf("text:\n%s", s)
 	}
 }
