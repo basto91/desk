@@ -11,6 +11,8 @@ day). A release's section here is its notes on GitHub. The format follows
 - Card sessions no longer compact their conversation at nearly every turn: desk set Claude Code's
   compaction window as `400k`, which Claude Code reads as 400 tokens; it is `400000` now.
 
+- A shell started inside an infra pane whose prompt fills the pane's width (fish 3 cuts its prompt
+  to fit) gets its command blocks: the pane no longer looks busy for as long as that shell is open.
 - An infra pane's block badges (Claude, exit code, time) no longer land on a line in the middle of
   the output when the last line is full: they go on a line of their own under the block.
 - A card's worktree is made where its folder is when that folder is reached through a symlink

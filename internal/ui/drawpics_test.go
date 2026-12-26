@@ -129,7 +129,8 @@ func TestDrawingPictures(t *testing.T) {
 	for _, id := range []string{"drawFit", "drawTheme", "drawTool" + draw.ToolRectangle, "drawToBack"} {
 		b := h.areaOf(id) // leaves the pointer on it
 		h.frame()
-		h.picture(win, "tip-"+id, b.Inset(-90).Intersect(image.Rectangle{Max: h.size}), 120) // a tooltip's edge pixels move under load (seen: 57)
+		// the canvas only: a button added to the toolbar over it isn't this test's
+		h.picture(win, "tip-"+id, b.Inset(-90).Intersect(canvas), 120) // a tooltip's edge pixels move under load (seen: 57)
 	}
 
 	empty := draw.NewScene()
