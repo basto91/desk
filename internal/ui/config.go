@@ -189,7 +189,7 @@ func (d *cfgDialog) sig() string {
 	if d == nil {
 		return ""
 	}
-	return fmt.Sprintf("%p %s %d %p %v %d %s %v %v %d %v %d %s %s %d %v %s", d, d.org, len(d.entries), d.open, d.warn, d.dirty, d.err, d.broken, d.showSkipped, len(d.prev), d.asbru != nil, len(d.asbru), d.rec, d.recErr, len(d.kdraft), d.wfBusy, d.wfErr) + d.oauth.sig() + fmt.Sprint(d.set.sub, d.set.open, d.set.q.Text(), len(d.set.bin), d.set.binArm)
+	return fmt.Sprintf("%p %s %d %p %v %d %s %v %v %d %v %d %s %s %d %v %s", d, d.org, len(d.entries), d.open, d.warn, d.dirty, d.err, d.broken, d.showSkipped, len(d.prev), d.asbru != nil, len(d.asbru), d.rec, d.recErr, len(d.kdraft), d.wfBusy, d.wfErr) + d.oauth.sig() + fmt.Sprint(d.set.sub, d.set.open, d.set.q.Text(), len(d.set.bin), d.set.binErr, d.set.binArm)
 }
 
 type cfgSet struct {
@@ -201,6 +201,7 @@ type cfgSet struct {
 	open    map[string]bool   // the organizations open in the nav
 	q       widget.Editor     // the nav's search
 	bin     []bin.Item        // desk's bin, read when the settings open and after each change (config_bin.go)
+	binErr  error             // why the bin didn't read, nil when it did
 	binArm  string            // the Delete (an item's id) or Remove ("org:<name>") pressed once: the next press does it
 	binDays int               // [bin] days as saved, read with the bin
 	// the Remove page's count of its organization's cards, per board change

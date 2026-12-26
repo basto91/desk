@@ -2,6 +2,7 @@ package bin
 
 import (
 	"errors"
+	"math"
 	"os"
 	"path/filepath"
 	"syscall"
@@ -306,6 +307,9 @@ func TestPurge(t *testing.T) {
 	if !Expires(its[0], 30).Equal(its[0].At.AddDate(0, 0, 30)) {
 		t.Fatal("Expires")
 	}
+	if !Expires(its[0], math.MaxInt).After(time.Now()) {
+		t.Fatal("too many days wrapped around")
+	}
 }
 
 func TestPurgeFails(t *testing.T) {
@@ -323,6 +327,9 @@ func TestPurgeFails(t *testing.T) {
 	if err == nil || len(gone) != 0 {
 		t.Fatalf("purged %+v %v", gone, err)
 	}
+	if its, _ := b.List(); len(its) != 1 {
+		t.Fatalf("what is left isn't listed: %+v", its)
+	}
 }
 
 func TestDefault(t *testing.T) {
@@ -332,6 +339,7 @@ func TestDefault(t *testing.T) {
 	}
 	t.Setenv("XDG_DATA_HOME", "")
 	t.Setenv("HOME", "/home/me")
+	t.Setenv("USERPROFILE", "/home/me") // Windows' HOME
 	if got := Default().Dir; got != filepath.Join("/home/me", ".local", "share", "desk", "bin") {
 		t.Fatal(got)
 	}

@@ -25,7 +25,7 @@ To try something without touching your real board, point `XDG_DATA_HOME` and `DE
 | `chats/ws-<card>.jsonl` | Its [workspace](/sessions/workspace/) Claude's conversation. |
 | `time.jsonl` | The [Time](/board/time/) view's log: each Claude turn and each stretch of your active time, with its card, organization, start and seconds, one per line. Only grows; delete it to start the counts afresh. 0600. |
 | `images/` | Images you pasted, and files sent to a card from Telegram: a card's notes reference them as `![image](path)`, a message as `[Image n]`. |
-| `bin/<id>/` | desk's [Bin](/orgs/settings/#bin): each removed thing (a removed organization's `.desk`) as `data`, with `item.json` saying what it was, where, and when it was removed. Deleted for good after `[bin] days`. 0700. |
+| `bin/<id>/` | desk's [Bin](/orgs/settings/#bin): each removed thing (a removed organization's `.desk`) as `data`, with `item.json` saying what it was, where, and when it was removed. Deleted for good after `[bin] days` (`0`: only by hand). 0700. |
 | `unsaved.json` | [Workspace](/sessions/workspace/) tabs with changes you hadn't saved when desk quit, put back when the card's workspace opens. 0600. |
 | `snoozed.json` | Snoozed alerts and until when. |
 | `crash.log` | If desk crashes, the trace goes here. desk runs detached, with no terminal to print it on. A window the display dropped is noted here too, with why, before desk opens it again, and each start, with desk's version. |

@@ -144,10 +144,14 @@ func (b Bin) Restore(id string) (Item, error) {
 	return it, os.RemoveAll(filepath.Join(b.Dir, id))
 }
 
-// Delete deletes item id for good.
+// Delete deletes item id for good. Its data goes first: when some of it
+// can't, item.json still lists what is left, to try again.
 func (b Bin) Delete(id string) error {
 	if !valid(id) {
 		return fmt.Errorf("%q: no such item", id)
+	}
+	if err := os.RemoveAll(b.data(id)); err != nil {
+		return err
 	}
 	return os.RemoveAll(filepath.Join(b.Dir, id))
 }
@@ -173,8 +177,12 @@ func (b Bin) Purge(days int, now time.Time) ([]Item, error) {
 	return gone, err
 }
 
+// maxDays bounds Expires, a century: a number of days past what a date
+// holds would wrap around to one long gone.
+const maxDays = 36500
+
 // Expires is when it goes for good, kept days days.
-func Expires(it Item, days int) time.Time { return it.At.AddDate(0, 0, days) }
+func Expires(it Item, days int) time.Time { return it.At.AddDate(0, 0, min(days, maxDays)) }
 
 func writeMeta(dir string, it Item) error {
 	raw, _ := json.MarshalIndent(it, "", "  ") // an Item always encodes

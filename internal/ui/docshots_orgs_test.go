@@ -151,6 +151,23 @@ func init() {
 			orgsAway(s)
 			s.shot("orgs-settings-diag", cut{"page", dp(466, 48, 1388, 260), false})
 		}},
+		scene{"orgs-settings-bin", func(s *shooter) { // an organization with no cards, removed
+			os.MkdirAll(filepath.Join(s.u.home, "Work", "Umbrella", ".desk"), 0o755)
+			s.u.reloadConfig()
+			s.click("tbSettings")
+			orgsOpen(s, "Umbrella")
+			s.click("cfgRemoveHead")
+			btn := s.at("cfgRemoveOrg")
+			orgsAway(s)
+			page := dp(466, 48, 1388, 0)
+			page.Max.Y = btn.Max.Y + int(12*shotScale)
+			s.shot("orgs-settings-remove", cut{"page", page, false})
+			s.click("cfgRemoveOrg")
+			s.click("cfgRemoveOrg")
+			page.Max.Y = s.at("binRestore"+s.u.cfg.set.bin[0].ID).Max.Y + int(20*shotScale)
+			orgsAway(s)
+			s.shot("orgs-settings-bin", cut{"page", page, false})
+		}},
 		scene{"orgs-settings-search", func(s *shooter) {
 			s.click("tbSettings")
 			s.u.cfg.set.q.SetText("worktree")

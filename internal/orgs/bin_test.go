@@ -2,6 +2,7 @@ package orgs
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -53,5 +54,33 @@ func TestBinDaysRead(t *testing.T) {
 	}
 	if BinDays() != 30 {
 		t.Fatal("BinDays")
+	}
+}
+
+// TestStays: an old desk.toml beside the .desk's, and a search folder that
+// takes every subfolder, keep an organization one; an old one alone moves
+// into .desk first.
+func TestStays(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("DESK_ROOT", root)
+	old := filepath.Join(root, "Acme", "desk.toml")
+	os.MkdirAll(filepath.Dir(old), 0o755)
+	os.WriteFile(old, nil, 0o600)
+	List(root)
+	if err := Stays(root, "Acme"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "Acme", ".desk", "desk.toml")); err != nil {
+		t.Fatal("the old one didn't move")
+	}
+	os.WriteFile(old, nil, 0o600)
+	if err := Stays(root, "Acme"); err == nil || !strings.Contains(err.Error(), "old desk.toml") {
+		t.Fatalf("both: %v", err)
+	}
+	os.Remove(old)
+	SaveFolders([]Folder{{Path: root + "/", Depth: 1, All: true}})
+	if err := Stays(root, "Acme"); err == nil || !strings.Contains(err.Error(), "every subfolder") {
+		t.Fatalf("all: %v", err)
 	}
 }

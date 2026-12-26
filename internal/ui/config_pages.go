@@ -160,7 +160,7 @@ func (u *ui) cfgShown() (title, sub string, body layout.Widget) {
 	}
 	p := partOf(d.org, d.page())
 	bodies := map[string]layout.Widget{"accounts": u.cfgAccounts, "workflow": u.cfgOne(u.cfgWorkflow), "git": u.cfgOne(u.cfgGit),
-		"triggers": u.cfgTriggers, "models": u.cfgOne(u.cfgModels), "company": u.cfgOne(u.cfgCompany), "servers": u.cfgOne(u.cfgServers), "me": u.cfgOne(u.cfgMe), "remove": u.cfgOne(u.cfgRemove)}
+		"triggers": u.cfgTriggers, "models": u.cfgOne(u.cfgModels), "company": u.cfgOne(u.cfgCompany), "servers": u.cfgOne(u.cfgServers), "me": u.cfgOne(u.cfgMe), "remove": u.cfgScroll(u.cfgRemove)} // Remove needs no desk.toml that reads
 	return d.org + " · " + p.title, strings.TrimSuffix(p.about, ".") + " · " + strings.Replace(d.file, u.home, "~", 1), bodies[p.key]
 }
 
@@ -176,14 +176,22 @@ func hasWords(q, hay string) bool {
 	return true
 }
 
-// cfgOne is a part alone on its page, scrolling.
+// cfgOne is a part alone on its page, scrolling, off while desk.toml
+// doesn't read.
 func (u *ui) cfgOne(w layout.Widget) layout.Widget {
 	return func(gtx layout.Context) layout.Dimensions {
 		d := u.cfg
 		if d.broken {
 			return layout.Inset{Top: 12}.Layout(gtx, u.k.Lbl("Fix the file by hand, then open the settings again.", 13, kit.CText3, kit.Sans))
 		}
-		return d.list.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
+		return u.cfgScroll(w)(gtx)
+	}
+}
+
+// cfgScroll is a part alone on its page, scrolling.
+func (u *ui) cfgScroll(w layout.Widget) layout.Widget {
+	return func(gtx layout.Context) layout.Dimensions {
+		return u.cfg.list.Layout(gtx, 1, func(gtx layout.Context, _ int) layout.Dimensions {
 			return layout.Inset{Bottom: 20}.Layout(gtx, w)
 		})
 	}

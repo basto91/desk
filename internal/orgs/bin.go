@@ -2,7 +2,10 @@ package orgs
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
 
 	"github.com/BurntSushi/toml"
 )
@@ -44,4 +47,21 @@ func SaveBinDays(n int) error {
 	n = max(n, 0)
 	s.Bin.Days = &n
 	return saveSettings(s)
+}
+
+// Stays says why org would still be an organization with its .desk moved
+// away, nil when it wouldn't: a desk.toml in its folder itself, which Moved
+// would make its new .desk of, or a search folder that takes every subfolder.
+func Stays(root, org string) error {
+	File(root, org) // an old desk.toml with none in .desk moves there now, and goes with it
+	dir := where(root, org)
+	if _, err := os.Lstat(filepath.Join(dir, "desk.toml")); err == nil {
+		return fmt.Errorf("%s has an old desk.toml in its folder, besides its .desk's, that would make it an organization again: delete or move that file first", org)
+	}
+	for _, f := range Folders(root) {
+		if f.All && f.Depth > 0 && filepath.Dir(dir) == filepath.Clean(Expand(f.Path)) {
+			return fmt.Errorf("%s stays an organization: its search folder takes every subfolder", org)
+		}
+	}
+	return nil
 }

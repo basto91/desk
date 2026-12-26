@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/lfdominguez/desk/internal/bin"
+	"github.com/lfdominguez/desk/internal/draw"
 	"github.com/lfdominguez/desk/internal/kanban"
 	"github.com/lfdominguez/desk/internal/orgs"
 )
@@ -367,5 +368,123 @@ func TestRemoveHead(t *testing.T) {
 	h.frame()
 	if h.has("Remove organization") {
 		t.Fatal("shown on desk's pages")
+	}
+}
+
+// TestRemoveOrgOldToml: with an old desk.toml in its folder, which would
+// make it an organization again, nothing moves.
+func TestRemoveOrgOldToml(t *testing.T) {
+	h := newHarness(t)
+	desk := filepath.Join(h.u.root, "Acme", ".desk", "desk.toml")
+	os.WriteFile(desk, []byte("# new\n"), 0o600)
+	os.WriteFile(filepath.Join(h.u.root, "Acme", "desk.toml"), []byte("# old\n"), 0o600)
+	if _, err := h.u.removeOrg("Acme"); err == nil || !strings.Contains(err.Error(), "old desk.toml") {
+		t.Fatalf("err %v", err)
+	}
+	if raw, _ := os.ReadFile(desk); string(raw) != "# new\n" {
+		t.Fatalf("desk.toml %q", raw)
+	}
+	if its, _ := desksBin().List(); len(its) != 0 {
+		t.Fatalf("in the bin: %+v", its)
+	}
+}
+
+// TestRemoveOrgTwice: another folder with an organization of its name: its
+// .desk goes back, and when it can't, the user hears it is in the bin.
+func TestRemoveOrgTwice(t *testing.T) {
+	h := newHarness(t)
+	other := t.TempDir()
+	os.MkdirAll(filepath.Join(other, "Acme", ".desk"), 0o755)
+	orgs.SaveFolders([]orgs.Folder{{Path: h.u.root, Depth: 2}, {Path: other, Depth: 1}})
+	h.u.orgList = orgs.List(h.u.root)
+	desk := filepath.Join(h.u.root, "Acme", ".desk")
+	if _, err := h.u.removeOrg("Acme"); err == nil || !strings.Contains(err.Error(), "rename one") {
+		t.Fatalf("err %v", err)
+	}
+	if _, err := os.Stat(desk); err != nil {
+		t.Fatal(".desk not back")
+	}
+	orgs.List(h.u.root)
+	old := bin.Rename
+	t.Cleanup(func() { bin.Rename = old })
+	bin.Rename = func(a, c string) error {
+		if c == desk {
+			return os.ErrPermission
+		}
+		return old(a, c)
+	}
+	if _, err := h.u.removeOrg("Acme"); err == nil || !strings.Contains(err.Error(), "still in the bin") {
+		t.Fatalf("err %v", err)
+	}
+	if its, _ := desksBin().List(); len(its) != 1 {
+		t.Fatalf("bin %+v", its)
+	}
+}
+
+// TestRemoveOrgDrawing: an open drawing goes to the bin with what was drawn
+// last, and is closed, so nothing makes .desk again; one that can't be saved
+// stops the removal.
+func TestRemoveOrgDrawing(t *testing.T) {
+	h := newHarness(t)
+	h.u.newDrawing(drawPlace{org: "Globex"})
+	keep := h.u.drawOpen()
+	h.u.newDrawing(drawPlace{org: "Acme"})
+	st := h.u.drawOpen()
+	st.ed.Scene.Elements = append(st.ed.Scene.Elements, draw.New("rectangle"))
+	st.ed.Gen++
+	dir := filepath.Dir(st.path)
+	tmp := st.path + ".tmp"
+	os.Mkdir(tmp, 0o755) // Save's temp file can't be written
+	if _, err := h.u.removeOrg("Acme"); err == nil || !strings.Contains(err.Error(), "isn't saved") || h.u.draws[st.path] == nil {
+		t.Fatalf("err %v", err)
+	}
+	os.Remove(tmp)
+	it, err := h.u.removeOrg("Acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.u.draws[st.path] != nil || h.u.draws[keep.path] == nil {
+		t.Fatalf("open: %v", h.u.draws)
+	}
+	h.frame()
+	if _, err := os.Stat(dir); err == nil {
+		t.Fatal(".desk made again")
+	}
+	if _, err := h.u.restoreBin(it.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := draw.Load(st.path); err != nil || len(s.Elements) != 1 {
+		t.Fatalf("the last change went: %+v %v", s, err)
+	}
+}
+
+// TestRemoveOrgBroken: an organization whose desk.toml doesn't read can
+// still be removed.
+func TestRemoveOrgBroken(t *testing.T) {
+	h := newHarness(t)
+	os.WriteFile(filepath.Join(h.u.root, "Acme", ".desk", "desk.toml"), []byte("[broken\n"), 0o600)
+	h.size = image.Pt(1300, 900)
+	h.u.openConfig("Acme")
+	h.u.cfg.set.sub["Acme"] = "remove"
+	h.frame()
+	h.clickButton("cfgRemoveOrg")
+	h.clickButton("cfgRemoveOrg")
+	if slices.Contains(h.u.orgList, "Acme") {
+		t.Fatalf("still there: toast %q", h.u.toast)
+	}
+}
+
+// TestBinUnreadable: a bin that doesn't read says so, not that it's empty.
+func TestBinUnreadable(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "file")
+	os.WriteFile(file, nil, 0o600)
+	h := newHarness(t)
+	desksBin = func() bin.Bin { return bin.Bin{Dir: file} }
+	h.size = image.Pt(1300, 900)
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "bin"
+	h.frame()
+	if h.has("The bin is empty.") || h.u.cfg.set.binErr == nil {
+		t.Fatalf("err %v", h.u.cfg.set.binErr)
 	}
 }

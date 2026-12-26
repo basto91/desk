@@ -20,7 +20,7 @@ import (
 // change, never per frame.
 func (u *ui) binLoad() {
 	s := u.cfg.set
-	s.bin, _ = desksBin().List()
+	s.bin, s.binErr = desksBin().List()
 	s.binArm, s.binDays = "", orgs.BinDays()
 }
 
@@ -80,7 +80,11 @@ func (u *ui) cfgBin(gtx layout.Context) layout.Dimensions {
 		note("After that desk deletes them for good, checking at start and every hour. 0 keeps them until you delete them here. Saved with Save."),
 		layout.Rigid(kit.VGap(20)),
 	}
-	if len(s.bin) == 0 {
+	if s.binErr != nil {
+		rows = append(rows, layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			return k.Label(gtx, "The bin doesn't read: "+firstLine(s.binErr.Error()), 13, kit.CRed, kit.Sans, 0)
+		}))
+	} else if len(s.bin) == 0 {
 		rows = append(rows, layout.Rigid(k.Lbl("The bin is empty.", 13, kit.CText3, kit.Sans)))
 	}
 	for _, it := range s.bin {
@@ -180,6 +184,7 @@ func (u *ui) cfgRemove(gtx layout.Context) layout.Dimensions {
 		}),
 		layout.Rigid(kit.VGap(16)),
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = 0 // the button as wide as its words, not the page
 			if why != "" {
 				return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions { return k.Label(gtx, why, 13, kit.COrange, kit.Sans, 0) }),
@@ -239,7 +244,7 @@ func (u *ui) cfgRemoveOrg(org string) {
 	}
 	it, err := u.removeOrg(org)
 	if err != nil && !errors.Is(err, bin.ErrLeft) {
-		s.binArm = ""
+		u.binLoad()
 		u.showToast(firstLine(err.Error()), true)
 		return
 	}
