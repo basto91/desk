@@ -161,8 +161,9 @@ func userText(raw json.RawMessage) string {
 }
 
 // wrapped is how the user messages Claude Code makes itself start: a slash
-// command, its output, a "!" command, a reminder, a background task's end.
-var wrapped = regexp.MustCompile(`^<(command-|local-command-|bash-|system-reminder|task-notification|user-prompt-submit-hook)`)
+// command, its output, a "!" command, a reminder, a background task's end,
+// an interrupted turn's note.
+var wrapped = regexp.MustCompile(`^(<(command-|local-command-|bash-|system-reminder|task-notification|user-prompt-submit-hook)|\[Request interrupted by user)`)
 
 // Said is one entry of a transcript's conversation: the user's words
 // (You), else what Claude wrote or a tool it used, as Parse tells them.

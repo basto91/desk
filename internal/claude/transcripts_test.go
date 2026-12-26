@@ -106,6 +106,7 @@ func TestUserTextBlocks(t *testing.T) {
 		`{"content":[{"type":"text","text":"a"},{"type":"image"},{"type":"text","text":"b"}]}`: "a\nb",
 		`{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}`:               "",
 		`{"content":"  <local-command-stdout>x</local-command-stdout>"}`:                       "",
+		`{"content":"[Request interrupted by user for tool use]"}`:                             "",
 		`{"content":"<div> is cut short"}`:                                                     "<div> is cut short", // the user's own tags are words
 		`{"content":"  hello  "}`:                                                              "hello",
 		`nope`:                                                                                 "",
