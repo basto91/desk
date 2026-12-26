@@ -1,0 +1,124 @@
+package ui
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"time"
+
+	"github.com/lfdominguez/desk/internal/orgs"
+	"github.com/lfdominguez/desk/internal/update"
+)
+
+// onMac gates the update check: macOS's desk.app has nothing else to tell
+// it of a new release (the AppImage has AppImageUpdate, the rest their
+// package managers). A var tests set.
+var onMac = runtime.GOOS == "darwin"
+
+// latestRelease is update.Latest, a var tests replace: never GitHub in tests.
+var latestRelease = update.Latest
+
+// updateEvery is how often a running desk asks again.
+const updateEvery = 6 * time.Hour
+
+// updateTick is the clock of the checks after the first, a var tests tick.
+var updateTick = func() <-chan time.Time { return time.Tick(updateEvery) }
+
+// updState is the update check: the latest release seen and what the user
+// was already told of.
+type updState struct {
+	rel      update.Release
+	newer    bool    // rel is newer than Version
+	checking int     // checks under way
+	err      string  // Check now's failure; the automatic one stays quiet
+	seen     updSeen // kept across restarts
+}
+
+func (s *updState) sig() string { return fmt.Sprint(s.rel.Tag, s.newer, s.checking, s.err, s.seen) }
+
+// updSeen is update.json: the release notified and the one the chip was
+// closed for, so neither comes back until another release.
+type updSeen struct {
+	Notified  string `json:"notified,omitempty"`
+	Dismissed string `json:"dismissed,omitempty"`
+}
+
+// updFile is update.json, in desk's state folder.
+func updFile() string {
+	d, err := orgs.XDGDir("XDG_STATE_HOME", filepath.Join(".local", "state"))
+	if err != nil {
+		d = filepath.Join(".local", "state")
+	}
+	return filepath.Join(d, "desk", "update.json")
+}
+
+// loadSeen is update.json, empty when missing or unreadable.
+func loadSeen() (s updSeen) {
+	b, _ := os.ReadFile(updFile())
+	json.Unmarshal(b, &s)
+	return s
+}
+
+// save writes s as update.json (0600 in a 0700 folder); a failure only
+// means telling again after a restart.
+func (s updSeen) save() {
+	b, _ := json.Marshal(s)
+	if os.MkdirAll(filepath.Dir(updFile()), 0o700) == nil {
+		writeAtomic(updFile(), string(b), 0o600)
+	}
+}
+
+// updateStart is Run's: on macOS, the check now and every updateEvery.
+func (u *ui) updateStart() {
+	if !onMac {
+		return
+	}
+	u.upd.seen = loadSeen()
+	u.updateCheck(false)
+	tick := updateTick()
+	go func() {
+		for range tick {
+			u.later(func() { u.updateCheck(false) })
+		}
+	}()
+}
+
+// updateCheck asks GitHub off the UI goroutine. manual is Settings' Check
+// now: it asks with the check turned off too, and shows its failure.
+func (u *ui) updateCheck(manual bool) {
+	if !onMac || !manual && !orgs.UpdateCheck() {
+		return
+	}
+	u.upd.checking++
+	if manual {
+		u.upd.err = ""
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		rel, err := latestRelease(ctx)
+		u.later(func() { u.updateGot(rel, err, manual) })
+	}()
+}
+
+// updateGot takes a check's answer on the UI goroutine: a newer release is
+// notified once.
+func (u *ui) updateGot(rel update.Release, err error, manual bool) {
+	s := &u.upd
+	s.checking--
+	if err != nil {
+		if manual {
+			s.err = err.Error()
+		}
+		return
+	}
+	s.rel, s.newer = rel, update.Newer(Version, rel.Tag)
+	if s.newer && s.seen.Notified != rel.Tag {
+		s.seen.Notified = rel.Tag
+		s.seen.save()
+		desktopNotify("desk "+rel.Tag+" is available", "Its release page is a click away on desk's toolbar.")
+	}
+}

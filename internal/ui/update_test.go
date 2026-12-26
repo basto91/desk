@@ -1,0 +1,109 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/lfdominguez/desk/internal/orgs"
+	"github.com/lfdominguez/desk/internal/update"
+)
+
+// fakeUpdate makes this a Mac running version cur, GitHub's latest rel (or
+// err), and records the notifications and the checks; tick is the 6-hourly
+// clock the test ticks.
+func fakeUpdate(t *testing.T, cur string, rel update.Release, err error) (notes *[]string, asked *atomic.Int32, tick chan time.Time) {
+	notes, asked, tick = new([]string), new(atomic.Int32), make(chan time.Time)
+	oldMac, oldVer := onMac, Version
+	onMac, Version = true, cur
+	latestRelease = func(context.Context) (update.Release, error) { asked.Add(1); return rel, err }
+	updateTick = func() <-chan time.Time { return tick }
+	desktopNotify = func(title, _ string) { *notes = append(*notes, title) }
+	t.Cleanup(func() {
+		onMac, Version, latestRelease = oldMac, oldVer, update.Latest
+		updateTick = func() <-chan time.Time { return time.Tick(updateEvery) }
+	})
+	return
+}
+
+var rel20 = update.Release{Tag: "2026.12.20", Page: "https://github.com/acme/desk/releases/tag/2026.12.20"}
+
+// TestUpdateNewer: a newer release shows the chip and notifies once, also
+// across a restart (a second ui on the same state folder); the tick asks again.
+func TestUpdateNewer(t *testing.T) {
+	h := newHarness(t)
+	state := os.Getenv("XDG_STATE_HOME")
+	notes, asked, tick := fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.updateStart()
+	h.pumpUntil("the check", func() bool { return h.u.upd.checking == 0 && asked.Load() == 1 })
+	if !h.u.upd.newer || h.u.upd.rel != rel20 || len(*notes) != 1 || (*notes)[0] != "desk 2026.12.20 is available" {
+		t.Fatalf("state %+v, notes %v", h.u.upd, *notes)
+	}
+	tick <- time.Now()
+	h.pumpUntil("the second check", func() bool { return asked.Load() == 2 && h.u.upd.checking == 0 })
+	if len(*notes) != 1 {
+		t.Fatalf("notified again: %v", *notes)
+	}
+	h2 := newHarness(t) // it quiets desktopNotify: record again
+	desktopNotify = func(title, _ string) { *notes = append(*notes, title) }
+	t.Setenv("XDG_STATE_HOME", state)
+	h2.u.updateStart()
+	h2.pumpUntil("the restart's check", func() bool { return asked.Load() == 3 && h2.u.upd.checking == 0 })
+	if !h2.u.upd.newer || len(*notes) != 1 {
+		t.Fatalf("after a restart: newer %v, notes %v", h2.u.upd.newer, *notes)
+	}
+}
+
+// TestUpdateSame: the running release, a dev build and a failure show
+// nothing and notify nothing; the failure is kept only for Check now.
+func TestUpdateSame(t *testing.T) {
+	for _, c := range []struct {
+		cur string
+		err error
+	}{{"2026.12.20", nil}, {"dev-1a2b3c4", nil}, {"2026.12.08", errors.New("offline")}} {
+		h := newHarness(t)
+		notes, _, _ := fakeUpdate(t, c.cur, rel20, c.err)
+		h.u.updateStart()
+		h.pumpUntil("the check", func() bool { return h.u.upd.checking == 0 })
+		if h.u.upd.newer || len(*notes) != 0 || h.u.upd.err != "" {
+			t.Errorf("%s %v: %+v, notes %v", c.cur, c.err, h.u.upd, *notes)
+		}
+	}
+}
+
+// TestUpdateOff: check = false asks nothing, not even on the tick; Check
+// now asks anyway and shows its failure.
+func TestUpdateOff(t *testing.T) {
+	h := newHarness(t)
+	_, asked, tick := fakeUpdate(t, "2026.12.08", update.Release{}, errors.New("API rate limit exceeded"))
+	if err := orgs.SaveUpdateCheck(false); err != nil {
+		t.Fatal(err)
+	}
+	h.u.updateStart()
+	tick <- time.Now()
+	h.frame()
+	if asked.Load() != 0 {
+		t.Fatalf("asked %d times with the check off", asked.Load())
+	}
+	h.u.updateCheck(true)
+	h.pumpUntil("Check now", func() bool { return h.u.upd.checking == 0 })
+	if asked.Load() != 1 || h.u.upd.err != "API rate limit exceeded" {
+		t.Fatalf("asked %d, err %q", asked.Load(), h.u.upd.err)
+	}
+}
+
+// TestUpdateNotMac: off macOS nothing is asked.
+func TestUpdateNotMac(t *testing.T) {
+	h := newHarness(t)
+	_, asked, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
+	onMac = false
+	h.u.updateStart()
+	h.u.updateCheck(true)
+	h.frame()
+	if asked.Load() != 0 || h.u.upd.checking != 0 {
+		t.Fatalf("asked %d off macOS", asked.Load())
+	}
+}
