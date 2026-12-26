@@ -112,7 +112,7 @@ func TestRemoteTools(t *testing.T) {
 }
 
 // TestRemoteTopic: a card with a conversation gets a topic named by its
-// state, a pinned header, its last message; then what's said follows (the
+// key, never renamed for its state, a pinned header, its last message; then what's said follows (the
 // user's in desk, Claude's, its tools run together), a request with its
 // buttons, answered from the topic and marked so; the name and header
 // follow the card; what's typed in the topic reaches its Claude and isn't
@@ -134,7 +134,7 @@ func TestRemoteTopic(t *testing.T) {
 	if tp == nil || tp.Thread == 0 || tp.Header == 0 || tp.Sent != 2 {
 		t.Fatalf("topic %+v", tp)
 	}
-	if name := f.Last("createForumTopic")["name"]; name != "🟢 "+c.Key() {
+	if name := f.Last("createForumTopic")["name"]; name != c.Key() {
 		t.Fatalf("name %v", name)
 	}
 	if p := posted(f); len(p) != 2 || !strings.Contains(p[0], "### "+c.Key()+"\n\nFix login") || !strings.Contains(p[0], "In progress") || p[1] != "On it." {
@@ -175,8 +175,8 @@ func TestRemoteTopic(t *testing.T) {
 	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r1", Tool: "Bash", Line: "Bash: git push", Input: json.RawMessage(`{"command":"git push"}`)}})
 	h.u.save()
 	h.topicOf(c.ID)
-	if name := f.Last("editForumTopic")["name"]; name != "🟡 "+c.Key() {
-		t.Fatalf("renamed %v", name)
+	if r := f.Calls("editForumTopic"); len(r) != 0 { // the state is the header's: a rename posts a service line
+		t.Fatalf("renamed %v", r)
 	}
 	if !strings.Contains(fmt.Sprint(f.Last("editMessageText")["rich_message"]), "Your turn") {
 		t.Fatalf("header %v", f.Last("editMessageText"))
@@ -276,16 +276,16 @@ func TestRemoteTopic(t *testing.T) {
 	}
 }
 
-// TestRmName: a topic's name is its state, key and ticket, short for a
-// phone's topic list; links that aren't tickets stay out.
+// TestRmName: a topic's name is its key and ticket, short for a phone's
+// topic list and the same in any state; links that aren't tickets stay out.
 func TestRmName(t *testing.T) {
 	c := &kanban.Card{Num: 77, Status: kanban.StatusWaiting, Title: "A long title nobody reads on a phone",
 		Links: []kanban.Link{{Kind: links.KindGitHubPR, Ref: "PR #12"}, {Kind: links.KindJira, Ref: "ABC-123"}}}
-	if n := rmName(c); n != "🟡 DESK-77 :: ABC-123" {
+	if n := rmName(c); n != "DESK-77 :: ABC-123" {
 		t.Fatal(n)
 	}
-	c.Links = c.Links[:1]
-	if n := rmName(c); n != "🟡 DESK-77" {
+	c.Links, c.Status = c.Links[:1], kanban.StatusWorking
+	if n := rmName(c); n != "DESK-77" {
 		t.Fatal(n)
 	}
 }

@@ -15,12 +15,37 @@ day). A release's section here is its notes on GitHub. The format follows
 - The prompt you're reading under stays pinned at the top, and **Alt+↑** / **Alt+↓** go to your
   previous and next prompt.
 - **Fold all** / **Unfold all** in a session's header.
+- **Pictures in Desk Control.** A file change waiting for approval (an infra file approval, a
+  card's Edit or Write, in its topic or, for a card not mirrored, in the bot's private chat) comes
+  as a picture of its colored diff, with line numbers, the diff folded
+  in the caption to copy or sent after it as a `.diff` file when long (one with something desk
+  would mask stays text). `/board` and `/digest` answer with a picture of the cards (a tall board
+  shows fewer cards a column, then counts what it left out), then the text,
+  and the new **/time** command sends the Time view's tiles and bars, with Today, This week,
+  Last 7 days and This month as buttons.
+- **A much more useful Infra topic in Desk Control.** An approval comes as a picture of the
+  terminal it will run in (with **Let /screen show a terminal** on and nothing to mask), the
+  command its caption, with Claude's reason and a one-line verdict from Haiku, asked at once.
+  **Explain** replies with Haiku's breakdown, **Copy** puts the command on your phone's clipboard,
+  and a reply with another command edits it (asked again). A long diff comes as a `.diff` file. An
+  approved command's result answers its approval (exit code, time, last lines); one that runs
+  long gets a message moved on as it runs, with **Stop**. A turn's reply ends with what the infra
+  Claude did: its commands with their exit codes, the files it changed, the notes it saved.
+- In the Infra topic: **/servers** opens a terminal on a server with a tap, **/quick** sends a
+  request you saved (`quick` under `[telegram.orgs.<Org>]`), a voice note goes to the infra
+  Claude as its words, a dropped link posts once with **Reconnect**, and with the organization's
+  new **Alerts** switch (Settings → Telegram) its new Nagios alerts post with **Investigate**.
 
 ### Changed
 
 - An Edit starts folded, with its **+4 −3**: click it for the diff.
 - A session's header is shorter: its account, folder, links, artifacts and figures share rows, and
   the status shows once. The message box is a plain line on the pane.
+- Desk Control's topics keep their names (a card's key and ticket, "Infra"): the state moved into
+  the pinned header, edited in place, so the topics no longer fill with "renamed the topic" lines.
+  The Infra topic's header shows the organization's own session and lists the card tabs on one
+  line. The approval buttons read **Allow** and **Deny**, and an answered request says how
+  (*→ approved*, *→ denied*…).
 
 ### Fixed
 

@@ -353,6 +353,30 @@ func TestExplain(t *testing.T) {
 	}
 }
 
+// TestRunReview: Haiku's read of a command, asked at once; a broken reply,
+// a failed run or no claude is an error.
+func TestRunReview(t *testing.T) {
+	fakeClaude(t, false)
+	home := t.TempDir()
+	t.Setenv("FAKE_OUT", `{"structured_output":{"understood":true,"changes_services":true,"reason":"Restarts nginx."}}`)
+	if r, err := RunReview(context.Background(), home, "", t.TempDir(), "systemctl restart nginx", "Server: web1"); err != nil || r.Reason != "Restarts nginx." || r.Safe() {
+		t.Fatalf("%+v %v", r, err)
+	}
+	t.Setenv("FAKE_OUT", `garbage`)
+	if _, err := RunReview(context.Background(), home, "", t.TempDir(), "ls", ""); err == nil {
+		t.Fatal("a broken reply should be an error")
+	}
+	t.Setenv("FAKE_OUT", ``)
+	t.Setenv("FAKE_EXIT", "1")
+	if _, err := RunReview(context.Background(), home, "", t.TempDir(), "ls", ""); err == nil {
+		t.Fatal("a failed run should be an error")
+	}
+	t.Setenv("PATH", t.TempDir())
+	if _, err := RunReview(context.Background(), home, "", t.TempDir(), "ls", ""); err == nil {
+		t.Fatal("no claude should be an error")
+	}
+}
+
 // TestTitle: Haiku's title for a card; a failed run or no claude is an error.
 func TestTitle(t *testing.T) {
 	fakeClaude(t, false)

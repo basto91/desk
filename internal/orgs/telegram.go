@@ -22,10 +22,12 @@ type Telegram struct {
 // TelegramOrg is one organization in Desk Control: what goes to its group
 // and the group.
 type TelegramOrg struct {
-	Mirror  string `toml:"mirror,omitempty"`  // MirrorOff ("") … MirrorFull
-	Chat    int64  `toml:"chat_id,omitempty"` // its forum supergroup, as the Bot API counts
-	Channel int64  `toml:"channel,omitempty"` // and as MTProto does, with Access: to put it in the folder
-	Access  int64  `toml:"access_hash,omitempty"`
+	Mirror  string   `toml:"mirror,omitempty"`  // MirrorOff ("") … MirrorFull
+	Chat    int64    `toml:"chat_id,omitempty"` // its forum supergroup, as the Bot API counts
+	Channel int64    `toml:"channel,omitempty"` // and as MTProto does, with Access: to put it in the folder
+	Access  int64    `toml:"access_hash,omitempty"`
+	Alerts  bool     `toml:"alerts,omitempty"` // its new Nagios alerts post in the Infra topic, with Investigate
+	Quick   []string `toml:"quick,omitempty"`  // requests for its infra Claude a tap sends (/quick in the Infra topic)
 }
 
 // What an organization's group gets: nothing, the cards that need the

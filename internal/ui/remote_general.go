@@ -38,6 +38,7 @@ var gnCommands = []tgbot.Command{
 	{Name: "alerts", What: "Nagios alerts"},
 	{Name: "ci", What: "CI that failed or is running"},
 	{Name: "digest", What: "The standup: /digest today, yesterday or week"},
+	{Name: "time", What: "Where the time went: /time today, week, 7days or month"},
 	{Name: "usage", What: "Each Claude account's plan limits"},
 	{Name: "drawings", What: "Drawings as pictures: /drawings or /drawings Acme"},
 	{Name: "review", What: "A card's branch, its diff, merge, push or PR: /review DESK-12"},
@@ -85,21 +86,28 @@ func (u *ui) gnPostAt(chat, thread int64, md string, rows [][]tgbot.Button, card
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 		defer cancel()
-		for i, p := range parts {
-			o := tgbot.Out{Chat: chat, Thread: thread, Markdown: p}
-			if i == len(parts)-1 {
-				o.Rows = rows
-			}
-			id, err := bot.Post(ctx, o)
-			if err != nil {
-				u.later(func() { u.showToast("Telegram: "+err.Error(), true) })
-				return
-			}
-			if card != "" && i == len(parts)-1 {
-				u.later(func() { u.phone.cards[id] = card })
-			}
-		}
+		u.gnParts(ctx, bot, chat, thread, parts, rows, card)
 	}()
+}
+
+// gnParts posts parts in order (off the UI goroutine), the last with rows
+// and kept as card's; false when one failed (a toast says why).
+func (u *ui) gnParts(ctx context.Context, bot *tgbot.Bot, chat, thread int64, parts []string, rows [][]tgbot.Button, card string) bool {
+	for i, p := range parts {
+		o := tgbot.Out{Chat: chat, Thread: thread, Markdown: p}
+		if i == len(parts)-1 {
+			o.Rows = rows
+		}
+		id, err := bot.Post(ctx, o)
+		if err != nil {
+			u.later(func() { u.showToast("Telegram: "+err.Error(), true) })
+			return false
+		}
+		if card != "" && i == len(parts)-1 {
+			u.later(func() { u.phone.cards[id] = card })
+		}
+	}
+	return true
 }
 
 // gnButton is a button that runs f when pressed (on the UI goroutine);
@@ -113,15 +121,29 @@ func (u *ui) gnButton(label, style string, f func() string) tgbot.Button {
 	return tgbot.Button{Text: label, Data: data, Style: style}
 }
 
-// gnPress runs a pressed button's f once, and takes the message's buttons off.
+// gnKeepButton is a gnButton whose message keeps its buttons when it's
+// pressed (Explain beside Allow, a server to open, a quick request).
+func (u *ui) gnKeepButton(label, style string, f func() string) tgbot.Button {
+	b := u.gnButton(label, style, f)
+	if u.phone.keep == nil {
+		u.phone.keep = map[string]bool{}
+	}
+	u.phone.keep[b.Data] = true
+	return b
+}
+
+// gnPress runs a pressed button's f, and takes the message's buttons off
+// unless it's a gnKeepButton.
 func (u *ui) gnPress(cb *tgbot.Callback, m *tgbot.Message, f func() string) {
 	said := f()
-	bot, chat, msg := u.phone.bot, m.Chat.ID, m.ID
+	bot, chat, msg, keep := u.phone.bot, m.Chat.ID, m.ID, u.phone.keep[cb.Data]
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		bot.Answer(ctx, cb.ID, said)
-		bot.Buttons(ctx, chat, msg, nil)
+		if !keep {
+			bot.Buttons(ctx, chat, msg, nil)
+		}
 	}()
 }
 
@@ -153,7 +175,7 @@ func (u *ui) gnText(m *tgbot.Message) {
 	arg = strings.TrimSpace(arg)
 	switch strings.ToLower(cmd) {
 	case "board":
-		u.gnPost(u.gnBoard(arg), nil, "")
+		u.gnBoardPic(arg)
 	case "inbox":
 		u.gnPost(u.gnInbox(), nil, "")
 	case "find":
@@ -176,7 +198,14 @@ func (u *ui) gnText(m *tgbot.Message) {
 			u.gnPost("Say since when: /digest today, yesterday or week.", nil, "")
 			return
 		}
-		u.gnPost(u.digestText("", digestSince(span, time.Now())), nil, "")
+		u.gnDigestPic(span)
+	case "time":
+		span := slices.Index(timeWords, strings.ToLower(cmp.Or(arg, "today")))
+		if span < 0 {
+			u.gnPost("Say which: /time today, week, 7days or month.", nil, "")
+			return
+		}
+		u.gnTimePic(span)
 	case "usage":
 		u.gnUsage()
 	case "company":

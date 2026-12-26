@@ -2,6 +2,8 @@ package infra
 
 import (
 	"bytes"
+	"fmt"
+	"os/exec"
 	"strings"
 	"testing"
 
@@ -103,5 +105,98 @@ func TestRemoteStatus(t *testing.T) {
 	drain(h.d, m)
 	if len(m.tabs) != 3 {
 		t.Fatalf("%d tabs", len(m.tabs))
+	}
+	if other.answered[0] != (answer{fixed.id, "approved"}) || other.answered[1] != (answer{rm.id, "denied"}) {
+		t.Fatalf("answered %v", other.answered)
+	}
+}
+
+// TestRemoteStatusTurn: a status carries this turn's tool lines, the
+// approvals decided, each pane's last commands, when its command started
+// and whether its link dropped; Stop sends Ctrl+C and Redial leaves a live
+// link alone. Edit changes a command's approval, never a diff's.
+func TestRemoteStatusTurn(t *testing.T) {
+	stateC(t)
+	h := newGM(t)
+	w := &Workspace{u: h.u}
+	term, _ := fakeTermA(t, "web1")
+	term.up = true
+	for i := range 12 {
+		term.blocks = append(term.blocks, Block{N: i + 1, Cmd: fmt.Sprint("echo ", i), Output: "a\nb\n", Exit: i % 2, ByClaude: true})
+	}
+	p := &Pane{id: 1, term: term, name: "web1"}
+	tab := &Tab{org: "Acme", name: "Acme", orgOnly: true, panes: []*Pane{p},
+		chat: []*chatEntry{{who: "tool", text: "old"}, {who: "you", text: "go"}, {who: "tool", text: "pane 1 · df -h"}, {who: "claude", text: "done"}}}
+	for i := range 12 {
+		tab.decided(i, "approved")
+	}
+	m := &model{tabs: []*Tab{tab}}
+	ss := h.d.statuses(m)
+	s := ss[0]
+	if s.Last != "done" || strings.Join(s.Tools, "|") != "pane 1 · df -h" || len(s.Answered) != 10 || s.Answered[11] != "approved" || s.Answered[0] != "" {
+		t.Fatalf("status %+v", s)
+	}
+	ps := s.Panes[0]
+	if len(ps.Ran) != ranKeep || ps.Ran[0].N != 3 || ps.Ran[9].Cmd != "echo 11" || ps.Ran[9].Tail != "a\nb" || !ps.Started.IsZero() || ps.Lost {
+		t.Fatalf("pane %+v", ps)
+	}
+	term.c, term.cAt = &pos{}, time.Now()
+	if !h.d.statuses(m)[0].Panes[0].Started.Equal(term.cAt) {
+		t.Fatal("no start")
+	}
+	keys := make(chan []byte, 1)
+	go func() { buf := make([]byte, 8); n, _ := term.emu.Read(buf); keys <- buf[:n] }() // what the emulator sends its program
+	ps.Stop()
+	if k := <-keys; string(k) != "\x03" {
+		t.Fatalf("Ctrl+C: %q", k)
+	}
+	ps.Redial()
+	drain(h.d, m)
+	if p.term != term {
+		t.Fatal("a live link redialed")
+	}
+
+	tab.await(&approval{cmd: "rm -rf /tmp/x", done: make(chan approvalResult, 1)})
+	tab.await(&approval{cmd: "--- a", file: "/etc/x", title: "Edit /etc/x", done: make(chan approvalResult, 1)})
+	w.Edit(tab.pending[0].id, "rm -rf /tmp/x/cache")
+	w.Edit(tab.pending[1].id, "rm -rf /")
+	drain(h.d, m)
+	if tab.pending[0].cmd != "rm -rf /tmp/x/cache" || tab.pending[1].cmd != "--- a" {
+		t.Fatalf("edited %q %q", tab.pending[0].cmd, tab.pending[1].cmd)
+	}
+	if a := h.d.statuses(m)[0].Pending[0]; a.Cmd != "rm -rf /tmp/x/cache" || !strings.Contains(a.Context, "Organization: Acme") {
+		t.Fatalf("approval %+v", a)
+	}
+}
+
+// TestRemoteConnect: Connect opens a pane on an organization's server in
+// its own tab without moving the window; an unknown server is said in its
+// chat, an unknown organization refused.
+func TestRemoteConnect(t *testing.T) {
+	stateC(t)
+	h := newGM(t)
+	w := &Workspace{u: h.u}
+	HostCmd = func(string) *exec.Cmd { return exec.Command("bash", "-c", "printf 'web1$ '; sleep 30") }
+	t.Cleanup(func() { HostCmd = nil })
+	dir := t.TempDir()
+	m := &model{}
+	closePanesC(t, m)
+	tab := m.newTab("Acme", "g", dir, "Acme")
+	tab.orgOnly, tab.hosts = true, []node{{host: "web1", dir: dir, label: "web1", group: "g"}}
+	other := m.newTab("Globex", "g", dir, "Globex")
+	m.focus = other
+	h.d.state.Store(&guiState{Tree: []guiNode{{Depth: 0, Org: "Acme"}}})
+	if w.Connect("Initech", "web1") {
+		t.Fatal("no such org")
+	}
+	if !w.Connect("Acme", "web1") || !w.Connect("Acme", "web9") {
+		t.Fatal("Acme refused")
+	}
+	drain(h.d, m)
+	if len(tab.panes) != 1 || tab.panes[0].name != "web1" || m.focus != other {
+		t.Fatalf("panes %d, focus %v", len(tab.panes), m.focus)
+	}
+	if e := tab.chat[len(tab.chat)-1]; e.who != "error" || !strings.Contains(e.text, "web9") {
+		t.Fatalf("chat %+v", e)
 	}
 }

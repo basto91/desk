@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"html"
 	"slices"
 	"strconv"
 	"strings"
@@ -35,6 +36,7 @@ type phoneState struct {
 	next      int
 	asks      map[string]phoneAsk      // a button's data → what it answers
 	runs      map[string]func() string // a General chat button's data → what it does (remote_general.go)
+	keep      map[string]bool          // those of runs whose message keeps its buttons when pressed
 	cards     map[int64]string         // a message sent → its card's id, for replies
 	gnAsked   bool                     // the Desk agent's turn was asked from here: its answer comes back (deskagent.go)
 	gnSaid    []string                 // what it said this turn
@@ -199,7 +201,11 @@ func (u *ui) phoneUpdate(up tgbot.Update) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			bot.Answer(ctx, cb.ID, said)
-			bot.Edit(ctx, chat, msg, m.Text+"\n\n→ "+said)
+			if len(m.Photo) > 0 { // a diff's picture (phonePic): its caption says it
+				bot.Caption(ctx, msg, tgbot.Out{Chat: chat, Text: m.Caption + "\n\n→ " + said})
+			} else {
+				bot.Edit(ctx, chat, msg, m.Text+"\n\n→ "+said)
+			}
 		}()
 		return
 	}
@@ -264,6 +270,12 @@ func (u *ui) phoneTell(c *kanban.Card, what string) {
 	}
 	text := c.Key() + " · " + what + "\n" + c.Title
 	var rows [][]tgbot.Button
+	if a := u.asks[c.ID]; a != nil && len(a.r.Questions) == 0 {
+		if p := editPic(a, "<b>"+html.EscapeString(c.Key())+"</b> · "+html.EscapeString(what)+"\n"+html.EscapeString(tgfmt.Redact(c.Title))+"\n\n"); p != nil {
+			u.phonePic(u.gtThread("inbox"), p, u.askRows(c, a), c.ID)
+			return
+		}
+	}
 	if a := u.asks[c.ID]; a != nil {
 		switch {
 		case len(a.r.Questions) == 0:
@@ -300,6 +312,7 @@ func (u *ui) phoneData(prefix string) string {
 	old := fmt.Sprint(ph.next - phoneKeep)
 	delete(ph.asks, "p"+old)
 	delete(ph.runs, "g"+old)
+	delete(ph.keep, "g"+old)
 	return fmt.Sprint(prefix, ph.next)
 }
 

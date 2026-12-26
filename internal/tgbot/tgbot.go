@@ -126,20 +126,28 @@ type Callback struct {
 // Button is an inline button; Data comes back in its Callback. Style is
 // "primary", "success" or "danger" (Bot API 9.4), URL opens a link instead.
 type Button struct {
-	Text  string `json:"text"`
-	Data  string `json:"callback_data,omitempty"`
-	URL   string `json:"url,omitempty"`
-	Style string `json:"style,omitempty"`
+	Text  string    `json:"text"`
+	Data  string    `json:"callback_data,omitempty"`
+	URL   string    `json:"url,omitempty"`
+	Copy  *CopyText `json:"copy_text,omitempty"` // copies its text to the phone's clipboard, no callback
+	Style string    `json:"style,omitempty"`
+}
+
+// CopyText is a copy button's text, 1-256 characters (CopyTextButton).
+type CopyText struct {
+	Text string `json:"text"`
 }
 
 // Out is a message to send or the new content of one: Markdown or HTML
-// make it a rich message, else Text is plain.
+// make it a rich message, else Text is plain. A media's caption is Text,
+// or HTML (Telegram's HTML subset: b, i, code, pre, blockquote expandable…).
 type Out struct {
 	Chat, Thread   int64
 	Markdown, HTML string
 	Text           string
 	Rows           [][]Button
-	Silent         bool // no sound on the phone
+	Silent         bool  // no sound on the phone
+	Reply          int64 // the message it answers (reply_parameters), 0 none
 }
 
 // Error is what Telegram said no with.
@@ -360,6 +368,9 @@ func (b *Bot) Post(ctx context.Context, o Out) (int64, error) {
 	if o.Silent {
 		p["disable_notification"] = true
 	}
+	if o.Reply != 0 {
+		p["reply_parameters"] = map[string]any{"message_id": o.Reply, "allow_sending_without_reply": true}
+	}
 	method := "sendMessage"
 	if o.rich() {
 		method = "sendRichMessage"
@@ -373,6 +384,17 @@ func (b *Bot) Post(ctx context.Context, o Out) (int64, error) {
 // rich message stays rich. Without Rows its buttons go.
 func (b *Bot) Change(ctx context.Context, msg int64, o Out) error {
 	return b.call(ctx, "editMessageText", o.content(map[string]any{"chat_id": o.Chat, "message_id": msg}), nil)
+}
+
+// Caption replaces media message msg's caption with o's HTML (or Text),
+// and its buttons with o's Rows (none: they go).
+func (b *Bot) Caption(ctx context.Context, msg int64, o Out) error {
+	p := map[string]any{"chat_id": o.Chat, "message_id": msg, "caption": o.Text,
+		"reply_markup": map[string]any{"inline_keyboard": append([][]Button{}, o.Rows...)}}
+	if o.HTML != "" {
+		p["caption"], p["parse_mode"] = o.HTML, "HTML"
+	}
+	return b.call(ctx, "editMessageCaption", p, nil)
 }
 
 // SendWidget sends an HTML widget (Bot API 10.4: private chats only, at
@@ -484,23 +506,37 @@ func (b *Bot) Commands(ctx context.Context, chat int64, cs []Command) error {
 // SendFile sends data as kind "photo" or "document" named name, with a
 // caption and buttons under it; the message's ID.
 func (b *Bot) SendFile(ctx context.Context, chat, thread int64, kind, name string, data []byte, caption string, rows [][]Button) (int64, error) {
-	if err := b.pace(ctx, chat); err != nil {
+	return b.Media(ctx, Out{Chat: chat, Thread: thread, Text: caption, Rows: rows}, kind, name, data)
+}
+
+// Media is SendFile from an Out: its Text or HTML the caption (at most
+// 1024 characters), its Rows, Reply and Silent.
+func (b *Bot) Media(ctx context.Context, o Out, kind, name string, data []byte) (int64, error) {
+	if err := b.pace(ctx, o.Chat); err != nil {
 		return 0, err
 	}
 	var body bytes.Buffer
 	w := multipart.NewWriter(&body)
-	w.WriteField("chat_id", fmt.Sprint(chat))
-	if thread != 0 {
-		w.WriteField("message_thread_id", fmt.Sprint(thread))
+	w.WriteField("chat_id", fmt.Sprint(o.Chat))
+	if o.Thread != 0 {
+		w.WriteField("message_thread_id", fmt.Sprint(o.Thread))
 	}
-	if caption != "" {
-		w.WriteField("caption", caption)
+	switch {
+	case o.HTML != "":
+		w.WriteField("caption", o.HTML)
+		w.WriteField("parse_mode", "HTML")
+	case o.Text != "":
+		w.WriteField("caption", o.Text)
 	}
-	if b.quiet() {
+	if o.Silent || b.quiet() {
 		w.WriteField("disable_notification", "true")
 	}
-	if len(rows) > 0 {
-		k, _ := json.Marshal(map[string]any{"inline_keyboard": rows})
+	if o.Reply != 0 {
+		r, _ := json.Marshal(map[string]any{"message_id": o.Reply, "allow_sending_without_reply": true})
+		w.WriteField("reply_parameters", string(r))
+	}
+	if len(o.Rows) > 0 {
+		k, _ := json.Marshal(map[string]any{"inline_keyboard": o.Rows})
 		w.WriteField("reply_markup", string(k))
 	}
 	f, _ := w.CreateFormFile(kind, name)

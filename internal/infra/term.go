@@ -1171,6 +1171,16 @@ func (t *Term) Status() string {
 	return "starting"
 }
 
+// Since is when the command running now started (zero: none runs).
+func (t *Term) Since() time.Time {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.c == nil {
+		return time.Time{}
+	}
+	return t.cAt
+}
+
 // sudoPrompt is a password prompt ending the cursor line: sudo ("[sudo]
 // password for deploy:"), sudo-rs ("[sudo: authenticate] Password:"), doas
 // ("doas (deploy@web) password:"), su and sudo -p ("Password:"), and the

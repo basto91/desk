@@ -340,6 +340,17 @@ func (u *ui) tgOrgRows(gtx layout.Context) layout.Dimensions {
 					}),
 					layout.Rigid(kit.HGap(12)),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						dim, ok := k.Switch(gtx, "tgAlerts"+org, d.tgacct.on["alerts."+org])
+						k.Tip(gtx, "tgAlerts"+org, dim, "Post its new Nagios alerts in its Infra topic, with Investigate", true)
+						if ok {
+							d.act = func() { d.tgacct.on["alerts."+org] = !d.tgacct.on["alerts."+org] }
+						}
+						return dim
+					}),
+					layout.Rigid(kit.HGap(6)),
+					layout.Rigid(k.Lbl("Alerts", 12, kit.CText2, kit.Sans)),
+					layout.Rigid(kit.HGap(12)),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min = image.Point{}
 						return k.Label(gtx, group, 12, tone, kit.Sans, 1)
 					}))
