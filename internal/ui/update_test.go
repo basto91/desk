@@ -136,3 +136,40 @@ func TestUpdateChip(t *testing.T) {
 		t.Fatalf("opened %v", opened)
 	}
 }
+
+// TestUpdateSettings: General shows the version, Check now asks and says
+// what it found, and the switch saved off turns the check off.
+func TestUpdateSettings(t *testing.T) {
+	h := newHarness(t)
+	_, asked, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "general"
+	h.frame()
+	h.clickButton("cfgUpdateCheck")
+	h.pumpUntil("Check now", func() bool { return asked.Load() == 1 && h.u.upd.checking == 0 })
+	if got := h.u.updateLine(); got != "desk 2026.12.08 · 2026.12.20 available" {
+		t.Fatalf("line %q", got)
+	}
+	h.u.upd.rel, h.u.upd.newer = update.Release{Tag: "2026.12.08"}, false
+	if got := h.u.updateLine(); got != "desk 2026.12.08 · up to date" {
+		t.Fatalf("line %q", got)
+	}
+	h.u.upd.checking = 1
+	if got := h.u.updateLine(); got != "desk 2026.12.08 · checking…" {
+		t.Fatalf("line %q", got)
+	}
+	h.u.upd.checking, h.u.upd.err = 0, "offline"
+	if got := h.u.updateLine(); got != "desk 2026.12.08 · couldn't check: offline" {
+		t.Fatalf("line %q", got)
+	}
+	h.u.upd = updState{}
+	if got := h.u.updateLine(); got != "desk 2026.12.08 · not checked yet" {
+		t.Fatalf("line %q", got)
+	}
+	h.frame()
+	h.clickButton("cfgUpdates") // the switch (kit.Switch, id cfgUpdates): off
+	h.u.saveConfig()            // Settings' Save
+	if orgs.UpdateCheck() {
+		t.Fatal("saved off, still on")
+	}
+}

@@ -161,3 +161,48 @@ func (u *ui) updateChip(gtx layout.Context) layout.Dimensions {
 			}))
 	})
 }
+
+// updateLine is Settings' word on the running desk and the latest release.
+func (u *ui) updateLine() string {
+	s := &u.upd
+	state := "not checked yet"
+	switch {
+	case s.checking > 0:
+		state = "checking…"
+	case s.err != "":
+		state = "couldn't check: " + s.err
+	case s.newer:
+		state = s.rel.Tag + " available"
+	case s.rel.Tag != "":
+		state = "up to date"
+	}
+	return "desk " + Version + " · " + state
+}
+
+// cfgUpdates is Settings → General's updates, on macOS: the switch, the
+// version line and Check now.
+func (u *ui) cfgUpdates(gtx layout.Context) layout.Dimensions {
+	if !onMac {
+		return layout.Dimensions{}
+	}
+	k, d := u.k, u.cfg
+	return layout.Inset{Bottom: 22}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
+		return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return u.cfgToggle(gtx, "cfgUpdates", d.langs, "updates", "Check for updates",
+					"desk asks GitHub for its latest release at start and every 6 hours, and says on the toolbar when there is a newer one. No account or data of yours goes with it.")
+			}),
+			layout.Rigid(kit.VGap(8)),
+			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+					layout.Flexed(1, k.Lbl(u.updateLine(), 12, kit.CText2, kit.Sans)),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						dim, ok := k.KBtn(gtx, "cfgUpdateCheck", kit.Secondary, "Check now", "")
+						if ok {
+							d.act = func() { u.updateCheck(true) }
+						}
+						return dim
+					}))
+			}))
+	})
+}

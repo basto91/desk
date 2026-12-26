@@ -49,6 +49,7 @@ func (u *ui) loadFolders(d *cfgDialog) {
 	d.langs.on["user_mcp"] = orgs.UserMCP()
 	d.langs.on["zed"] = orgs.IDESettings().Zed
 	d.langs.ed("bin_days").SetText(strconv.Itoa(orgs.BinDays()))
+	d.langs.on["updates"] = orgs.UpdateCheck()
 	d.langs.old, d.langs.base = true, d.langs.snap()
 	d.phone, d.tgacct, d.diag = loadPhone()
 	for _, f := range orgs.Folders(u.root) {
@@ -120,6 +121,9 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 	}
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveUserMCP(d.langs.on["user_mcp"])
+	}
+	if err == nil && d.langs.edited() {
+		err = orgs.SaveUpdateCheck(d.langs.on["updates"])
 	}
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveIDE(orgs.IDE{Zed: d.langs.on["zed"]})
@@ -243,6 +247,7 @@ func (u *ui) cfgFolderPage(gtx layout.Context) layout.Dimensions {
 			})
 		},
 		u.cfgClaudeLogin,
+		u.cfgUpdates,
 		func(gtx layout.Context) layout.Dimensions { // a card's Claude without the user's own MCP servers carries less on every turn
 			return layout.Inset{Bottom: 22}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 				return u.cfgToggle(gtx, "cfgUserMCP", d.langs, "user_mcp", "Cards use my MCP servers",
