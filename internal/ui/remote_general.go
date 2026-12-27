@@ -307,28 +307,38 @@ func (u *ui) gnBoard(org string) string {
 	return b.String()
 }
 
-// gnInbox is the cards waiting on the user: a request, their turn, a
-// block, a failure, a review.
+// gnNote is how much of a card's note /inbox shows.
+const gnNote = 80
+
+// gnInbox is the cards waiting on the user (a request, their turn, a
+// block, a failure, a review) as a sheet, a section per organization.
 func (u *ui) gnInbox() string {
-	var b strings.Builder
+	byOrg := map[string][]string{}
 	n := 0
 	for _, c := range u.boardCards() {
 		wants := u.asks[c.ID] != nil || slices.Contains([]string{kanban.StatusWaiting, kanban.StatusBlocked, kanban.StatusFailed, kanban.StatusReview}, c.Status)
-		if c.Parent != "" || !wants {
+		if c.Parent != "" || c.Desk || !wants { // the Desk agent answers in this chat already
 			continue
 		}
 		n++
-		b.WriteString(gnLine(c, true))
+		s := gnLine(c, false)
 		if a := u.asks[c.ID]; a != nil && len(a.r.Questions) == 0 {
-			b.WriteString("  wants to run `" + strings.ReplaceAll(firstLine(a.r.Line), "`", "'") + "`\n")
+			s += "  wants to run `" + strings.ReplaceAll(firstLine(a.r.Line), "`", "'") + "`\n"
 		} else if c.Note != "" {
-			b.WriteString("  " + tgfmt.Escape(firstLine(c.Note)) + "\n")
+			s += "  _" + tgEsc(tgfmt.Clip(firstLine(c.Note), gnNote)) + "_\n"
 		}
+		byOrg[c.Org] = append(byOrg[c.Org], s)
 	}
 	if n == 0 {
 		return "Nothing waits on you."
 	}
-	return fmt.Sprintf("**Waiting on you (%d)**\n\n", n) + b.String() + "\n_/card DESK-n shows one; reply to it to answer._"
+	var b strings.Builder
+	fmt.Fprintf(&b, "### Inbox · %d\n", n)
+	for _, o := range slices.Sorted(maps.Keys(byOrg)) {
+		fmt.Fprintf(&b, "\n**%s**\n\n%s", tgfmt.Escape(cmp.Or(o, "No organization")), strings.Join(byOrg[o], ""))
+	}
+	b.WriteString("\n" + tgFoot("/card DESK-n shows one; reply to it to answer"))
+	return b.String()
 }
 
 // gnFind is the board's and the archive's cards matching q.
@@ -376,7 +386,7 @@ func (u *ui) gnCard(key string) {
 		return
 	}
 	col, _ := u.b.Find(c.ID)
-	md := rmHead(c, u.b.Columns[col].Title)
+	md := u.rmHead(c, u.b.Columns[col].Title)
 	if s := strings.TrimSpace(c.Notes); s != "" {
 		md += "\n\n" + clipKeep(s, 1500)
 	}

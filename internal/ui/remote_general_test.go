@@ -83,7 +83,7 @@ func TestGeneralCommands(t *testing.T) {
 	replace(t, &planLimits, func(_ context.Context, _, acct string) ([]claude.Limit, error) {
 		return []claude.Limit{{Name: "5h", Percent: 40, Resets: time.Now().Add(2 * time.Hour)}}, nil
 	})
-	if got := h.ask(f, "/usage"); !strings.Contains(got, "### Acme · Acme") || !strings.Contains(got, "### Globex") || !strings.Contains(got, `- 5h · 40\%`) {
+	if got := h.ask(f, "/usage"); !strings.Contains(got, "### Acme · Acme") || !strings.Contains(got, "### Globex") || !strings.Contains(got, `- 5h · 40%`) {
 		t.Fatalf("usage: %s", got)
 	}
 	replace(t, &planLimits, func(context.Context, string, string) ([]claude.Limit, error) { return nil, errors.New("token expired") })
@@ -98,10 +98,11 @@ func TestGeneralCommands(t *testing.T) {
 	if got := h.ask(f, "/inbox"); got != "Nothing waits on you\\." && got != "Nothing waits on you." {
 		t.Fatalf("empty inbox: %s", got)
 	}
-	h.u.b.Card(docs.ID).Status, h.u.b.Card(docs.ID).Note = kanban.StatusBlocked, "needs a key"
+	h.u.b.Card(docs.ID).Status, h.u.b.Card(docs.ID).Note = kanban.StatusBlocked, "needs a key: cd /a/b && make "+strings.Repeat("x", 100)
 	h.u.asks[work.ID] = &askState{r: &claude.Request{ID: "r1", Tool: "Bash", Line: "make `test`"}}
+	h.u.b.Add(0, kanban.Card{Title: "Desk", Desk: true, AdHoc: true, Status: kanban.StatusWaiting})
 	got = h.ask(f, "/inbox")
-	if !strings.Contains(got, "Waiting on you (2)") || !strings.Contains(got, "wants to run `make 'test'`") || !strings.Contains(got, "needs a key") {
+	if !strings.Contains(got, "### Inbox · 2") || !strings.Contains(got, "wants to run `make 'test'`") || !strings.Contains(got, "_needs a key: cd /a/b &amp;&amp; make xxx") || !strings.Contains(got, "x…_") {
 		t.Fatalf("inbox: %s", got)
 	}
 	delete(h.u.asks, work.ID)
@@ -503,7 +504,7 @@ func TestGeneralClaude(t *testing.T) {
 	n = len(posted(f))
 	on(claude.Event{Kind: claude.KindResult, Error: true, Text: "max turns"})
 	h.pumpUntil("answer", func() bool { return len(posted(f)) > n })
-	if got := posted(f)[n]; got != "Nothing is blocked.\n\nError\\: max turns" {
+	if got := posted(f)[n]; got != "Nothing is blocked.\n\nError: max turns" {
 		t.Fatalf("answer %q", got)
 	}
 	on(claude.Event{Kind: claude.KindResult}) // nothing said: nothing sent

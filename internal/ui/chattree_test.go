@@ -379,7 +379,7 @@ func TestPromptKeys(t *testing.T) {
 func TestTreeMirror(t *testing.T) {
 	h := newHarness(t)
 	posts, _, _ := h.u.rmPosts("c", orgs.MirrorFull, []kanban.ChatMsg{{Who: "agent", Name: "Explore", Text: "inner"}, {Who: "claude", Text: "outer"}}, nil)
-	if got := strings.Join(posts, "|"); got != "outer" {
+	if got := strings.Join(posts, "|"); got != "**Claude**\n\nouter" {
 		t.Fatalf("%q", got)
 	}
 }

@@ -1,0 +1,18 @@
+{{/* Minimal: plain sentences, no headings, fields or footers. */}}
+
+{{define "line"}}{{with .Card}}`{{.Key}}` {{.Title}} — {{.Status}}{{end}}{{end}}
+
+{{define "questions"}}{{range $i, $q := .Questions}}{{if $i}}
+{{end}}{{$q.Text}}
+{{range $j, $o := $q.Options}}{{inc $j}}. {{$o.Label}}
+{{end}}{{end}}{{end}}
+
+{{define "notice"}}{{join "\n\n" (render "line" .) (msg .Ask) .Said}}{{end}}
+
+{{define "header"}}{{render "line" .}}{{end}}
+
+{{define "permission"}}{{join "\n\n" (join ": " (print "`" .Card.Key "` wants to run " (.F "Tool")) (.F "Why")) (fence .Code)}}{{end}}
+
+{{define "question"}}{{join "\n\n" (print "`" .Card.Key "` asks:") (render "questions" .)}}{{end}}
+
+{{define "approval"}}{{join "\n\n" (join ": " (print (.F "Tab") " wants to run on " (.F "Host")) (.F "Why")) (.F "Risk") (fence .Code)}}{{end}}

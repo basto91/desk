@@ -481,6 +481,7 @@ type Phone struct {
 	Screen bool   `toml:"screen,omitempty"` // /screen in an Infra topic shows a terminal's text
 	Quiet  string `toml:"quiet,omitempty"`  // "22:00-07:00": messages then arrive without a sound
 	Redact string `toml:"redact,omitempty"` // a regexp masked, besides the secrets desk knows, before anything leaves
+	Theme  string `toml:"theme,omitempty"`  // how messages look: "ficha" (default), "compact", "minimal"
 }
 
 // PhoneSettings is the bot of settings.toml's [telegram].

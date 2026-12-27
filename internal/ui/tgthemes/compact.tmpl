@@ -1,0 +1,25 @@
+{{/* Compact: one line per thing, emoji for what it is, no headings. */}}
+
+{{define "line"}}{{with .Card}}{{.Emoji}} **{{.Title}}** · `{{.Key}}`{{if .Org}} · {{.Org}}{{end}}{{if .Column}} · {{.Column}}{{end}}{{end}}{{end}}
+
+{{define "links"}}{{range .Links}}{{.K}}: {{.V}}
+{{end}}{{end}}
+
+{{define "said"}}{{if .Said}}💬 {{.Said}}{{with .Foot}}
+
+_{{.}}_{{end}}{{end}}{{end}}
+
+{{define "questions"}}{{range $i, $q := .Questions}}{{if $i}}
+{{end}}**{{$q.Text}}**
+{{range $j, $o := $q.Options}}{{inc $j}}. {{$o.Label}}
+{{end}}{{end}}{{end}}
+
+{{define "notice"}}{{join "\n\n" (render "line" .) (msg .Ask) (render "said" .)}}{{end}}
+
+{{define "header"}}{{join "\n" (render "line" .) (render "links" .) (print "_" (.F "Session") "_" | trimEmpty)}}{{end}}
+
+{{define "permission"}}{{join "\n\n" (print "🔐 **Permission** · `" .Card.Key "`") (join " — " (print "🛠 " (.F "Tool")) (.F "Why")) (fence .Code)}}{{end}}
+
+{{define "question"}}{{join "\n\n" (print "❓ **Question** · `" .Card.Key "`") (render "questions" .) (print "_" .Foot "_" | trimEmpty)}}{{end}}
+
+{{define "approval"}}{{join "\n\n" (print "🔐 **" .Title "**") (join " · " (print "🖥 " (.F "Tab")) (.F "Host") (.F "Why")) (.F "Risk") (fence .Code)}}{{end}}

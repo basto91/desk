@@ -160,6 +160,7 @@ type cfgDialog struct {
 	phone   *cfgEntry // cfgFolders only: settings.toml's [telegram] bot, its account in tgacct, and [sentry] in diag, saved with the folders
 	tgacct  *cfgEntry
 	diag    *cfgEntry
+	tgPick  *tgPick // cfgFolders only: the Telegram themes to choose from (config_tgtheme.go)
 	list    layout.List
 	err     string
 	errAt   string // the part err is about, shown when Save is refused

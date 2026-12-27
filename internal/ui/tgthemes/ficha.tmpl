@@ -1,0 +1,32 @@
+{{/* Ficha: desk's own look. A heading, the fields as bold labels, a
+divider, then what was said, hints in the footer. Every value comes
+masked and escaped; a template only places them. */}}
+
+{{define "sheet"}}{{if .Title}}### {{.Title}}
+
+{{end}}{{range .Fields}}{{if .V}}- **{{.K}}** {{.V}}
+{{end}}{{end}}{{end}}
+
+{{define "foot"}}{{if .Foot}}<footer>{{.Foot}}</footer>{{end}}{{end}}
+
+{{define "questions"}}{{range $i, $q := .Questions}}{{if $i}}
+{{end}}**{{$q.Text}}**
+
+{{range $j, $o := $q.Options}}{{inc $j}}. {{$o.Label}}{{if $o.Desc}} · _{{$o.Desc}}_{{end}}
+{{end}}{{end}}{{end}}
+
+{{define "said"}}{{if .Said}}**Claude**
+
+{{.Said}}
+
+{{render "foot" .}}{{end}}{{end}}
+
+{{define "notice"}}{{join "\n\n---\n\n" (render "sheet" .) (msg .Ask) (render "said" .)}}{{end}}
+
+{{define "header"}}{{render "sheet" .}}{{end}}
+
+{{define "permission"}}{{join "\n\n" (render "sheet" .) (fence .Code)}}{{end}}
+
+{{define "question"}}{{join "\n\n" (render "sheet" .) (render "questions" .) (render "foot" .)}}{{end}}
+
+{{define "approval"}}{{join "\n\n" (render "sheet" .) (fence .Code)}}{{end}}

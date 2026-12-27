@@ -197,7 +197,7 @@ func TestDeskInterview(t *testing.T) {
 	n := len(posted(f))
 	ask("r1", qs)
 	h.pumpUntil("the question", func() bool { return len(posted(f)) > n+1 })
-	if got := posted(f)[n:]; got[0] != "Sure." || !strings.HasPrefix(got[1], `❓ 1\. Which organization\? \(Acme \/ Globex\)`) {
+	if got := posted(f)[n:]; got[0] != "Sure." || !strings.HasPrefix(got[1], `❓ 1\. Which organization? \(Acme / Globex\)`) {
 		t.Fatalf("posted %q", got)
 	}
 	h.u.phoneUpdate(tgbot.Update{Callback: &tgbot.Callback{ID: "cb", Data: buttonData(t, f, "Globex"), From: tgbot.User{ID: 42}, Message: &tgbot.Message{ID: 80, Chat: tgbot.Chat{ID: 42, Type: "private"}}}})

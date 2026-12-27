@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"text/template"
 	"time"
 
 	"github.com/lfdominguez/desk/internal/kanban"
@@ -32,12 +33,17 @@ type phoneState struct {
 	bot       *tgbot.Bot
 	chat      int64
 	always    bool
+	theme     string                        // [telegram] theme: tgThemeOf's default
+	orgTheme  map[string]string             // an organization's own theme, by organization
+	themes    map[string]*template.Template // the user's own (tgThemeDir), by name
+	failed    map[string]bool               // themes that failed and were told so
 	pairUntil time.Time
 	next      int
 	asks      map[string]phoneAsk      // a button's data → what it answers
 	runs      map[string]func() string // a General chat button's data → what it does (remote_general.go)
 	keep      map[string]bool          // those of runs whose message keeps its buttons when pressed
 	cards     map[int64]string         // a message sent → its card's id, for replies
+	sheets    map[int64]string         // a sheet with buttons sent → its Markdown, edited when one is pressed. ponytail: never pruned (one per request told, a few KB); forget them with phoneKeep's buttons if it grows
 	gnAsked   bool                     // the Desk agent's turn was asked from here: its answer comes back (deskagent.go)
 	gnSaid    []string                 // what it said this turn
 	gnThread  int64                    // the topic its question came from
@@ -104,6 +110,13 @@ func (u *ui) startPhone() (stop func()) {
 // changes nothing).
 func (u *ui) phoneApply(p orgs.Phone) {
 	tgfmt.Also(p.Redact)
+	u.phone.theme, u.phone.orgTheme = p.Theme, map[string]string{}
+	for org, o := range orgs.TelegramSettings().Orgs {
+		if o.Theme != "" {
+			u.phone.orgTheme[org] = o.Theme
+		}
+	}
+	u.tgThemes()
 	if u.phone.bot != nil {
 		from, to, _ := quietSpan(p.Quiet)
 		u.phone.bot.Quiet(from, to)
@@ -217,7 +230,7 @@ func (u *ui) phoneUpdate(up tgbot.Update) {
 	}
 	if cb := up.Callback; cb != nil {
 		said := u.phonePress(ph.asks[cb.Data])
-		bot, chat, msg := ph.bot, ph.chat, m.ID
+		bot, chat, msg, o := ph.bot, ph.chat, m.ID, u.phoneAnswered(m.ID, m.Text, said)
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
@@ -225,7 +238,7 @@ func (u *ui) phoneUpdate(up tgbot.Update) {
 			if len(m.Photo) > 0 { // a diff's picture (phonePic): its caption says it
 				bot.Caption(ctx, msg, tgbot.Out{Chat: chat, Text: m.Caption + "\n\n→ " + said})
 			} else {
-				bot.Edit(ctx, chat, msg, m.Text+"\n\n→ "+said)
+				bot.Change(ctx, msg, o)
 			}
 		}()
 		return
@@ -278,9 +291,10 @@ func (u *ui) phonePress(pa phoneAsk) string {
 	return map[bool]string{true: "Allowed", false: "Denied"}[pa.allow]
 }
 
-// phoneTell sends card c's news to the phone (from notifyChange): its
-// request with buttons, else what it said; skipped while a desk window has
-// the focus, unless [phone] always.
+// phoneTell sends card c's news, what, to the phone (from notifyChange) as
+// a sheet: its request with buttons (an edit's diff as its picture), else
+// what Claude said last; skipped while a desk window has the focus, unless
+// [phone] always.
 func (u *ui) phoneTell(c *kanban.Card, what string) {
 	ph := u.phone
 	if ph == nil || ph.chat == 0 || !ph.always && u.anyFocused() {
@@ -289,36 +303,25 @@ func (u *ui) phoneTell(c *kanban.Card, what string) {
 	if mode, _ := u.rmMirror(c); mode != orgs.MirrorOff { // its topic tells it
 		return
 	}
-	text := c.Key() + " · " + what + "\n" + c.Title
-	var rows [][]tgbot.Button
 	if a := u.asks[c.ID]; a != nil && len(a.r.Questions) == 0 {
 		if p := editPic(a, "<b>"+html.EscapeString(c.Key())+"</b> · "+html.EscapeString(what)+"\n"+html.EscapeString(tgfmt.Redact(c.Title))+"\n\n"); p != nil {
 			u.phonePic(u.gtThread("inbox"), p, u.askRows(c, a), c.ID)
 			return
 		}
 	}
+	m := cardMsg("notice", c, u.columnOf(c.ID))
+	var o tgbot.Out
 	if a := u.asks[c.ID]; a != nil {
-		switch {
-		case len(a.r.Questions) == 0:
-			text += "\n\nWants to run " + a.r.Line
-			rows = [][]tgbot.Button{{u.phoneButton("Allow", phoneAsk{c.ID, a.r.ID, true, -1, false}), u.phoneButton("Deny", phoneAsk{c.ID, a.r.ID, false, -1, false})}}
-		default:
-			q := a.r.Questions[0]
-			text += "\n\n" + interviewText(a.r.Questions)
-			if len(a.r.Questions) == 1 && !q.Multi {
-				for j, o := range q.Options {
-					rows = append(rows, []tgbot.Button{u.phoneButton(o.Label, phoneAsk{c.ID, a.r.ID, true, j, false})})
-				}
-			}
-			text += "\n\nReply to this message to answer in your own words."
+		m.Ask, o.Rows = u.rmAskMsg(c, a)
+	} else if s := tgfmt.Redact(strings.TrimSpace(cmp.Or(c.Last, c.Note))); s != "" { // a block or failure may have only its note
+		said := tgfmt.Split(s, phoneText) // a cut code block closed
+		if len(said) > 1 {
+			said[0] += "\n\n…"
 		}
-	} else if s := unmark(cmp.Or(c.Last, c.Note)); s != "" {
-		text += "\n\n" + s + "\n\nReply to this message to answer."
+		m.Said, m.Foot = said[0], "Reply to this message to answer"
 	}
-	if r := []rune(text); len(r) > phoneText {
-		text = string(r[:phoneText-1]) + "…"
-	}
-	u.phoneSendIn(u.gtThread("inbox"), text, rows, c.ID)
+	o.Markdown = u.tgMD(c.Org, m)
+	u.phonePost(u.gtThread("inbox"), o, c.ID)
 }
 
 // phoneKeep is how many buttons desk remembers; an older one's press is
@@ -352,19 +355,46 @@ func (u *ui) phoneSend(text string, rows [][]tgbot.Button, card string) {
 
 // phoneSendIn is phoneSend into the private chat's topic thread.
 func (u *ui) phoneSendIn(thread int64, text string, rows [][]tgbot.Button, card string) {
-	bot, chat := u.phone.bot, u.phone.chat
-	u.phone.inOrder(chat, func() {
+	u.phonePost(thread, tgbot.Out{Text: text, Rows: rows}, card)
+}
+
+// phonePost sends o into the private chat's topic thread off the UI
+// goroutine, in the order sent; a card's message is kept for the replies
+// to it, a rich one's Markdown for the edit a button press makes
+// (phoneAnswered).
+func (u *ui) phonePost(thread int64, o tgbot.Out, card string) {
+	bot := u.phone.bot
+	o.Chat, o.Thread = u.phone.chat, thread
+	u.phone.inOrder(o.Chat, func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		id, err := bot.Post(ctx, tgbot.Out{Chat: chat, Thread: thread, Text: text, Rows: rows})
+		id, err := bot.Post(ctx, o)
 		u.later(func() {
 			if err != nil {
 				u.showToast("Phone: "+err.Error(), true)
-			} else if card != "" {
+				return
+			}
+			if card != "" {
 				u.phone.cards[id] = card
+			}
+			if o.Markdown != "" && len(o.Rows) > 0 {
+				if u.phone.sheets == nil { // made on the first, as tests' own phones lack it
+					u.phone.sheets = map[int64]string{}
+				}
+				u.phone.sheets[id] = o.Markdown
 			}
 		})
 	})
+}
+
+// phoneAnswered is message msg once a button answered it: what was said
+// under it, the buttons gone; a sheet stays one (its Markdown kept by
+// phonePost), else text is the message's own.
+func (u *ui) phoneAnswered(msg int64, text, said string) tgbot.Out {
+	if md, ok := u.phone.sheets[msg]; ok {
+		return tgbot.Out{Chat: u.phone.chat, Markdown: md + "\n\n" + tgFoot("→ "+tgfmt.Escape(said))}
+	}
+	return tgbot.Out{Chat: u.phone.chat, Text: text + "\n\n→ " + said}
 }
 
 // anyFocused says whether one of desk's windows has the focus.

@@ -28,6 +28,7 @@ type TelegramOrg struct {
 	Access  int64    `toml:"access_hash,omitempty"`
 	Alerts  bool     `toml:"alerts,omitempty"` // its new Nagios alerts post in the Infra topic, with Investigate
 	Quick   []string `toml:"quick,omitempty"`  // requests for its infra Claude a tap sends (/quick in the Infra topic)
+	Theme   string   `toml:"theme,omitempty"`  // how its messages look; "": [telegram] theme
 }
 
 // What an organization's group gets: nothing, the cards that need the

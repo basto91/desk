@@ -102,18 +102,18 @@ func TestRemoteTools(t *testing.T) {
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "tool", Text: "Bash  cd /x && go test", Detail: "Run the tests"})
 	h.u.save()
 	h.pumpUntil("the run edited", func() bool { return f.Last("editMessageText") != nil && h.topicOf(c.ID).Sent == 3 })
-	if p := posted(f); len(p) != n+1 || p[n] != "<details><summary>🔧 Read: a.go</summary>\n\n- **Read** `/x/a.go`\n\n</details>" {
+	if p := posted(f); len(p) != n+1 || p[n] != "<details><summary>Work · Read: a.go</summary>\n\n- **Read** `/x/a.go`\n\n</details>" {
 		t.Fatalf("posted %q", p[n:])
 	}
 	ed := fmt.Sprint(f.Last("editMessageText")["rich_message"])
-	if !strings.Contains(ed, "🔧 2 tools · Bash: Run the tests</summary>") || !strings.Contains(ed, "- **Bash** Run the tests") {
+	if !strings.Contains(ed, "Work · 2 tools · Bash: Run the tests</summary>") || !strings.Contains(ed, "- **Bash** Run the tests") {
 		t.Fatalf("edited %s", ed)
 	}
 	h.u.say(c.ID, "claude", "Found it.")
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "tool", Text: "Edit  /x/a.go", Path: "/x/a.go"})
 	h.u.save()
 	h.pumpUntil("a new run", func() bool { return h.topicOf(c.ID).Sent == 5 })
-	if p := posted(f); len(p) != n+3 || p[n+1] != "Found it." || !strings.Contains(p[n+2], "🔧 Edit: a.go") {
+	if p := posted(f); len(p) != n+3 || p[n+1] != "**Claude**\n\nFound it." || !strings.Contains(p[n+2], "Work · Edit: a.go") {
 		t.Fatalf("posted %q", p[n:])
 	}
 	if tp := h.topicOf(c.ID); tp.Tools == nil || tp.Tools.N != 1 {
@@ -147,7 +147,7 @@ func TestRemoteTopic(t *testing.T) {
 	if name := f.Last("createForumTopic")["name"]; name != c.Key() {
 		t.Fatalf("name %v", name)
 	}
-	if p := posted(f); len(p) != 2 || !strings.Contains(p[0], "### "+c.Key()+"\n\nFix login") || !strings.Contains(p[0], "In progress") || p[1] != "On it." {
+	if p := posted(f); len(p) != 2 || !strings.Contains(p[0], "### Fix login\n\n- **Card** `"+c.Key()+"` · Acme") || !strings.Contains(p[0], "- **Column** In progress") || p[1] != "**Claude**\n\nOn it." {
 		t.Fatalf("posted %q", p)
 	}
 	h.pumpUntil("the group's menu", func() bool { return f.Last("setMyCommands") != nil })
@@ -173,7 +173,7 @@ func TestRemoteTopic(t *testing.T) {
 	h.u.save()
 	h.topicOf(c.ID)
 	last := lastPosted(f)
-	for _, s := range []string{"**🧑 You** · _in desk_\n\nalso the logout", "<details><summary>🔧 2 tools · Edit: auth.go</summary>", "- **Bash** Run the tests\n- **Edit** `~/auth.go`", "‹redacted›", "**⚠️ Error**\n\na hiccup", "**💬 CTO**", "\n\n---\n\n"} {
+	for _, s := range []string{"**You** · _in desk_\n\nalso the logout", "<details><summary>Work · 2 tools · Edit: auth.go</summary>", "- **Bash** Run the tests\n- **Edit** `~/auth.go`", "‹redacted›", "**Error**\n\na hiccup", "**CTO**", "\n\n---\n\n"} {
 		if !strings.Contains(last, s) {
 			t.Fatalf("%q lacks %q", last, s)
 		}
@@ -182,7 +182,7 @@ func TestRemoteTopic(t *testing.T) {
 		t.Fatal("a token went to Telegram")
 	}
 
-	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r1", Tool: "Bash", Line: "Bash: git push", Input: json.RawMessage(`{"command":"git push"}`)}})
+	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r1", Tool: "Bash", Line: "Bash: git push", Input: json.RawMessage(`{"command":"git push","description":"Push the branch"}`)}})
 	h.u.save()
 	h.topicOf(c.ID)
 	if r := f.Calls("editForumTopic"); len(r) != 0 { // the state is the header's: a rename posts a service line
@@ -191,8 +191,9 @@ func TestRemoteTopic(t *testing.T) {
 	if !strings.Contains(fmt.Sprint(f.Last("editMessageText")["rich_message"]), "Your turn") {
 		t.Fatalf("header %v", f.Last("editMessageText"))
 	}
-	if !strings.Contains(lastPosted(f), "git push") || !strings.Contains(js(f.Last("sendRichMessage")["reply_markup"]), `"style":"success"`) {
-		t.Fatal("request not posted")
+	if p := lastPosted(f); !strings.Contains(p, "### Permission needed") || !strings.Contains(p, "- **Why** Push the branch") || !strings.Contains(p, "```sh\nBash: git push") ||
+		!strings.Contains(js(f.Last("sendRichMessage")["reply_markup"]), `"style":"success"`) {
+		t.Fatalf("request not posted: %q", p)
 	}
 	h.u.phoneUpdate(groupPress(7, buttonData(t, f, "Allow once"))) // a stranger
 	if len(fk.replies) != 0 {
@@ -222,7 +223,10 @@ func TestRemoteTopic(t *testing.T) {
 		}{{Label: "A"}, {Label: "B"}}}}}})
 	h.u.save()
 	h.topicOf(c.ID)
-	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "B")))
+	if p := lastPosted(f); !strings.Contains(p, "**Which?**\n\n1. A\n2. B") || !strings.Contains(p, "<footer>Reply with your own answer if none fits</footer>") {
+		t.Fatalf("question %q", p)
+	}
+	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "2 · B")))
 	if len(fk.replies) != 3 || !strings.Contains(fk.replies[2], `"Which?":"B"`) {
 		t.Fatalf("replies %v", fk.replies)
 	}
@@ -320,7 +324,7 @@ func TestRemoteLife(t *testing.T) {
 	}
 	h.u.moveTo(c.ID, "In progress")
 	h.u.save()
-	if tp := h.topicOf(c.ID); tp == nil || len(f.Calls("createForumTopic")) != 2 || lastPosted(f) != "On it." {
+	if tp := h.topicOf(c.ID); tp == nil || len(f.Calls("createForumTopic")) != 2 || lastPosted(f) != "**Claude**\n\nOn it." {
 		t.Fatalf("no new topic %+v %q", tp, posted(f))
 	}
 	h.u.sayMsg(c.ID, kanban.ChatMsg{Who: "tool", Text: "Bash: ls"}) // summary: no tools
@@ -409,11 +413,11 @@ func TestRemoteNotify(t *testing.T) {
 	if turns != 1 {
 		t.Fatalf("told %d times: %q", turns, posted(f))
 	}
-	n := len(f.Calls("sendMessage"))
+	n := len(f.Calls("sendMessage")) + len(f.Calls("sendRichMessage"))
 	h.u.phone.always = true
-	h.u.phoneTell(cc, "Your turn")
+	h.u.phoneTell(cc, "your turn")
 	h.frame()
-	if len(f.Calls("sendMessage")) != n {
+	if len(f.Calls("sendMessage"))+len(f.Calls("sendRichMessage")) != n {
 		t.Fatal("the DM heard of a mirrored card")
 	}
 	cc.Status = kanban.StatusDone
@@ -498,7 +502,7 @@ func TestRemoteRun(t *testing.T) {
 	for range rmToolsKeep + 2 {
 		r.add((&ui{}).toolLine(kanban.ChatMsg{}, "Bash  echo `date`"))
 	}
-	if p := r.post(); !strings.Contains(p, "🔧 32 tools · Bash</summary>") || !strings.Contains(p, "_2 earlier_\n- **Bash** `` echo `date` ``") || strings.Count(p, "- **Bash**") != rmToolsKeep {
+	if p := r.post(); !strings.Contains(p, "Work · 32 tools · Bash</summary>") || !strings.Contains(p, "_2 earlier_\n- **Bash** `` echo `date` ``") || strings.Count(p, "- **Bash**") != rmToolsKeep {
 		t.Fatalf("%s", p)
 	}
 	for _, step := range []struct{ method, act string }{{"deleteForumTopic", "delete"}} {
@@ -517,10 +521,12 @@ func TestRemoteRun(t *testing.T) {
 			t.Fatalf("%s %q %+v", method, j.failure, j.t)
 		}
 	}
-	c := &kanban.Card{Title: "x", Links: []kanban.Link{{URL: "https://github.com/globex-org/web/pull/12", Ref: "PR #12", State: "approved"}, {URL: "https://globex.atlassian.net/browse/ABC-123"}},
+	c := &kanban.Card{Title: "x", Links: []kanban.Link{{URL: "https://github.com/globex-org/web/pull/12", Kind: links.KindGitHubPR, Ref: "PR #12", State: "approved"}, {URL: "https://globex.atlassian.net/browse/ABC-123", Kind: links.KindJira},
+		{URL: "https://github.com/globex-org/web/commit/abc1234", Kind: links.KindGitHubCommit, Ref: "commit abc1234"}, {URL: "https://docs.example.com/x"}},
 		Session: kanban.Session{Turns: 3, Cost: 0.5, Window: 200000, Context: 50000}}
-	if h := rmHead(c, "Review"); !strings.Contains(h, "- [PR \\#12](https://github.com/globex-org/web/pull/12) · approved") || !strings.Contains(h, "ABC-123") ||
-		!strings.Contains(h, "<footer>$0.50 · 3 turns · context 25%</footer>") {
+	if h := (&ui{}).rmHead(c, "Review"); !strings.Contains(h, "- **PR** [PR \\#12](https://github.com/globex-org/web/pull/12) · approved") || !strings.Contains(h, "- **Ticket** [") ||
+		!strings.Contains(h, "- **Commit** [commit abc1234]") || !strings.Contains(h, "- **Link** [") || (&ui{}).rmHead(c, "") == h || !strings.Contains((&ui{}).rmHead(c, ""), "- **Column** Archived") || !strings.Contains(h, "ABC-123") ||
+		!strings.Contains(h, "- **Session** $0.50 · 3 turns · 25% context") || !strings.Contains(h, "- **Column** Review") {
 		t.Fatal(h)
 	}
 }

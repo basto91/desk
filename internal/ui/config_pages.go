@@ -540,6 +540,7 @@ func loadPhone() (phone, acct, diag *cfgEntry) {
 	t, nr := orgs.TelegramSettings(), orgs.Telemetry()
 	raw := map[string]any{"token": t.Token, "token_env": t.TokenEnv, "token_cmd": t.TokenCmd, "always": t.Always, "screen": t.Screen, "chat_id": t.Chat, "quiet": t.Quiet, "redact": t.Redact}
 	phone = newEntry(phoneKind.key, raw)
+	phone.ed("theme").SetText(t.Theme)
 	ar := map[string]any{"api_hash": map[string]any{"token": t.APIHash.Token, "token_env": t.APIHash.TokenEnv, "token_cmd": t.APIHash.TokenCmd},
 		"phone_number": t.Number, "folder": t.Folder}
 	if t.APIID != 0 {
@@ -549,6 +550,7 @@ func loadPhone() (phone, acct, diag *cfgEntry) {
 	for org, o := range t.Orgs {
 		acct.ed("mirror." + org).SetText(o.Mirror)
 		acct.on["alerts."+org] = o.Alerts
+		acct.ed("theme." + org).SetText(o.Theme)
 	}
 	diag = newEntry(diagKind.key, map[string]any{"dsn": nr.DSN, "errors": nr.Errors, "stalls": nr.Stalls,
 		"breadcrumbs": nr.Breadcrumbs, "logs": nr.Logs, "metrics": nr.Metrics, "agents": nr.Agents})
@@ -589,7 +591,7 @@ func (d *cfgDialog) savePhone() error {
 				d.errAt = "telegram"
 				return fmt.Errorf("Also mask isn't a regular expression: %v", err)
 			}
-			t.Phone = orgs.Phone{Secret: secretOf(p, "."), Chat: chat, Always: p.on["always"], Screen: p.on["screen"], Quiet: p.text("quiet"), Redact: p.text("redact")}
+			t.Phone = orgs.Phone{Secret: secretOf(p, "."), Chat: chat, Always: p.on["always"], Screen: p.on["screen"], Quiet: p.text("quiet"), Redact: p.text("redact"), Theme: p.text("theme")}
 		}
 		if a != nil {
 			id, err := strconv.Atoi(cmp.Or(a.text("api_id"), "0"))
@@ -603,14 +605,20 @@ func (d *cfgDialog) savePhone() error {
 			}
 			t.APIID, t.APIHash, t.Number, t.Folder = id, secretOf(a, "api_hash"), a.text("phone_number"), a.text("folder")
 			for k, ed := range a.eds {
-				if org, ok := strings.CutPrefix(k, "mirror."); ok {
-					if t.Orgs == nil {
-						t.Orgs = map[string]orgs.TelegramOrg{}
-					}
-					o := t.Orgs[org]
-					o.Mirror = ed.Text()
-					t.Orgs[org] = o
+				what, org, ok := strings.Cut(k, ".")
+				if !ok || what != "mirror" && what != "theme" {
+					continue
 				}
+				if t.Orgs == nil {
+					t.Orgs = map[string]orgs.TelegramOrg{}
+				}
+				o := t.Orgs[org]
+				if what == "mirror" {
+					o.Mirror = ed.Text()
+				} else {
+					o.Theme = ed.Text()
+				}
+				t.Orgs[org] = o
 			}
 			for k, on := range a.on {
 				if org, ok := strings.CutPrefix(k, "alerts."); ok && (on || t.Orgs[org].Alerts) {
@@ -672,6 +680,10 @@ func (u *ui) cfgTelegram(gtx layout.Context) layout.Dimensions {
 			layout.Rigid(head), layout.Rigid(kit.VGap(12)),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.cfgFields(gtx, "cfgPhone", e) }),
 			note("Make the bot with @BotFather in Telegram. Permission requests come with Allow and Deny, questions with their options, and a reply to a card's message goes to its Claude. A new token counts once desk starts again."),
+			layout.Rigid(kit.VGap(24)),
+			layout.Rigid(u.helped("telegram.theme", k.Lbl("Theme", 15, kit.CText, kit.Sans))), layout.Rigid(kit.VGap(8)),
+			layout.Rigid(u.cfgTgTheme),
+			note("How what desk sends looks: a topic's header, your phone's notices, permission requests, questions. Your own themes are .tmpl files in telegram-themes beside settings.toml, read as this page opens; an organization can take another theme than the one above."),
 			layout.Rigid(kit.VGap(24)),
 			layout.Rigid(u.helped("telegram.account", k.Lbl("Your account, for setup", 15, kit.CText, kit.Sans))), layout.Rigid(kit.VGap(8)),
 			layout.Rigid(u.tgAccountRow),

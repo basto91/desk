@@ -88,7 +88,7 @@ func TestRemoteInfraCards(t *testing.T) {
 	}
 	delete(h.u.asks, c.ID)
 	h.u.save()
-	if top := h.topicOf(c.ID); top.Ask != "infra:20" || !strings.Contains(top.AskText, "wants to run on `ns1`") {
+	if top := h.topicOf(c.ID); top.Ask != "infra:20" || !strings.Contains(top.AskText, "- **Host** `ns1`") {
 		t.Fatalf("card's topic %+v", top)
 	}
 	h.u.phoneUpdate(groupPress(42, buttonData(t, f, "Allow")))
@@ -149,7 +149,7 @@ func TestRemoteInfra(t *testing.T) {
 	}
 	ps := strings.Join(posted(f), "\n=====\n")
 	for _, want := range []string{"Infra · Acme", "🔐 **Acme** · approval", "- `web1` running make deploy", "Card tabs: DESK\\-3", "Disk is fine.",
-		"Acme wants to run on `web1`", "reload the config", "systemctl restart nginx"} {
+		"### Permission needed", "- **Tab** Acme", "- **Host** `web1`", "- **Why** reload the config", "systemctl restart nginx"} {
 		if !strings.Contains(ps, want) {
 			t.Fatalf("no %q in %s", want, ps)
 		}
@@ -311,7 +311,7 @@ func TestRemoteInfraRisk(t *testing.T) {
 	h.u.infraStatus([]infra.TabStatus{{Org: "Acme", Name: "Acme", State: "approval",
 		Pending: []infra.Approval{{ID: 3, Host: "web1", Cmd: "systemctl restart nginx", Context: "Server: web1"}}}})
 	h.pumpUntil("the verdict", func() bool {
-		return strings.Contains(h.topicOf(rmInfraKey("Acme")).AskText, "Haiku\\: changes services\\. Restarts nginx on web1")
+		return strings.Contains(h.topicOf(rmInfraKey("Acme")).AskText, "Haiku: changes services\\. Restarts nginx on web1")
 	})
 	if e := fmt.Sprint(f.Last("editMessageText")); !strings.Contains(e, "changes services") || !strings.Contains(e, "Explain") {
 		t.Fatalf("edit %s", e)
@@ -431,7 +431,7 @@ func TestRemoteInfraTurn(t *testing.T) {
 		Panes: []infra.PaneStatus{{Name: "web1", Ran: []infra.Ran{{N: 1, Cmd: "df -h", Exit: 0, Dur: time.Second, ByClaude: true}}}}}})
 	h.topicOf(rmInfraKey("Acme"))
 	last := lastPosted(f)
-	for _, want := range []string{"All good.", "<summary>This turn: 1 command · 1 file · 1 note</summary>", "- `df -h` · web1 · ✓ 1s", "- ✏️ editing \\/etc\\/hosts", "- 📝 noting\\: disk at 80\\%"} {
+	for _, want := range []string{"All good.", "<summary>This turn: 1 command · 1 file · 1 note</summary>", "- `df -h` · web1 · ✓ 1s", "- ✏️ editing /etc/hosts", "- 📝 noting: disk at 80%"} {
 		if !strings.Contains(last, want) {
 			t.Fatalf("no %q in %s", want, last)
 		}

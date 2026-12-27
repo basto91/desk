@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/lfdominguez/desk/internal/claude"
 	"github.com/lfdominguez/desk/internal/kanban"
 	"github.com/lfdominguez/desk/internal/orgs"
 	"github.com/lfdominguez/desk/internal/telemetry"
@@ -338,7 +339,7 @@ func (u *ui) rmCard(c *kanban.Card, col string, archived bool) *rmJob {
 	if name := rmName(c); name != j.t.Name {
 		j.name = name
 	}
-	if head := rmHead(c, col); head != j.t.Head {
+	if head := u.rmHead(c, col); head != j.t.Head {
 		j.head = head
 	}
 	j.sent, j.said = len(msgs), j.t.Said
@@ -421,30 +422,12 @@ func rmName(c *kanban.Card) string {
 	return tgfmt.Clip(name, 128)
 }
 
-// rmHead is card c's pinned header: what it is, where, its links, cost.
-func rmHead(c *kanban.Card, col string) string {
-	var b strings.Builder
-	fmt.Fprintf(&b, "### %s\n\n%s\n\n", c.Key(), tgfmt.Escape(c.Title))
-	where := col
-	if where == "" {
-		where = "Archived"
-	}
-	fmt.Fprintf(&b, "%s **%s** · %s\n", rmEmoji(c.Status), tgfmt.Escape(where), tgfmt.Escape(statusWords(c)))
-	for _, l := range c.Links {
-		s := "- [" + tgfmt.Escape(cmp.Or(l.Ref, l.URL)) + "](" + l.URL + ")"
-		if l.State != "" {
-			s += " · " + tgfmt.Escape(l.State)
-		}
-		b.WriteString("\n" + s)
-	}
-	if s := c.Session; s.Turns > 0 {
-		foot := fmt.Sprintf("$%.2f · %d turns", s.Cost, s.Turns)
-		if s.Window > 0 && s.Context > 0 {
-			foot += fmt.Sprintf(" · context %d%%", s.Context*100/s.Window)
-		}
-		b.WriteString("\n\n<footer>" + foot + "</footer>")
-	}
-	return strings.TrimSpace(b.String())
+// rmHead is card c's pinned header: its title over its sheet, the
+// session's numbers last.
+func (u *ui) rmHead(c *kanban.Card, col string) string {
+	m := cardMsg("header", c, cmp.Or(col, "Archived"))
+	m.Fields = append(m.Fields, tgField{"Session", sessionWords(c)})
+	return u.tgMD(c.Org, m)
 }
 
 // rmPosts are new chat messages as the mode shows them, packed into as few
@@ -494,13 +477,13 @@ func (u *ui) rmPosts(id, mode string, msgs []kanban.ChatMsg, open *rmTools) (pos
 		flushTools()
 		switch m.Who {
 		case "you":
-			parts = append(parts, "**🧑 You** · _in desk_\n\n"+text)
+			parts = append(parts, "**You** · _in desk_\n\n"+text)
 		case "claude":
-			parts = append(parts, text)
+			parts = append(parts, "**Claude**\n\n"+text)
 		case "error":
-			parts = append(parts, "**⚠️ Error**\n\n"+text)
+			parts = append(parts, "**Error**\n\n"+text)
 		default: // a peer, the workspace, a lead, a shell
-			parts = append(parts, "**💬 "+tgfmt.Escape(cmp.Or(m.Name, m.Who))+"**\n\n"+text)
+			parts = append(parts, "**"+tgfmt.Escape(cmp.Or(m.Name, m.Who))+"**\n\n"+text)
 		}
 	}
 	if run != nil && run != open {
@@ -535,9 +518,9 @@ func (r *rmTools) add(line, last string) {
 // post is the run folded under its count and latest step. A summary isn't
 // Markdown: plain text, HTML-escaped.
 func (r *rmTools) post() string {
-	what := "🔧 " + r.Last
+	what := "Work · " + r.Last
 	if r.N > 1 {
-		what = fmt.Sprintf("🔧 %d tools · %s", r.N, r.Last)
+		what = fmt.Sprintf("Work · %d tools · %s", r.N, r.Last)
 	}
 	body := strings.Join(r.Lines, "\n")
 	if r.N > len(r.Lines) {
@@ -596,27 +579,51 @@ func rmPack(parts []string) (posts []string) {
 	return posts
 }
 
-// rmAsk is card c's request as a message with its buttons: Allow once,
-// Deny, Allow every <tool>; a lone question's options.
+// rmAsk is card c's request as a sheet with its buttons.
 func (u *ui) rmAsk(c *kanban.Card, a *askState) *tgbot.Out {
-	o := &tgbot.Out{}
+	m, rows := u.rmAskMsg(c, a)
+	return &tgbot.Out{Markdown: u.tgMD(c.Org, m), Rows: rows}
+}
+
+// rmAskMsg is card c's request as a message and its buttons: Allow once,
+// Deny, Allow every <tool>; a lone question's options, numbered.
+func (u *ui) rmAskMsg(c *kanban.Card, a *askState) (*tgMsg, [][]tgbot.Button) {
+	m := cardMsg("permission", c, "")
+	m.Fields = []tgField{{"Card", "`" + c.Key() + "` · " + tgEsc(c.Title)}}
 	if len(a.r.Questions) == 0 {
 		lang := ""
 		if a.r.Tool == "Bash" {
 			lang = "sh"
 		}
-		o.Markdown = "### 🔐 Wants to run\n\n" + tgfmt.Fence(lang, tgfmt.Redact(a.r.Line))
-		o.Rows = u.askRows(c, a)
-		return o
+		var in struct{ Description string }
+		json.Unmarshal(a.r.Input, &in) // Claude's own words for a command, when it gave them
+		m.Title = "Permission needed"
+		m.Fields = append(m.Fields, tgField{"Tool", tgfmt.Escape(a.r.Tool)}, tgField{"Why", tgLine(in.Description)})
+		m.Code = &tgCode{lang, tgfmt.Redact(a.r.Line)}
+		return m, u.askRows(c, a)
 	}
-	o.Markdown = "### ❓ A question\n\n" + tgfmt.Redact(interviewText(a.r.Questions))
+	m.Kind, m.Title, m.Questions = "question", "Question", askQuestions(a.r.Questions)
+	m.Foot = "Reply with your own answer if none fits"
+	var rows [][]tgbot.Button
 	if q := a.r.Questions[0]; len(a.r.Questions) == 1 && !q.Multi {
 		for j, opt := range q.Options {
-			o.Rows = append(o.Rows, []tgbot.Button{u.phoneButton(opt.Label, phoneAsk{c.ID, a.r.ID, true, j, false})})
+			rows = append(rows, []tgbot.Button{u.phoneButton(fmt.Sprintf("%d · %s", j+1, opt.Label), phoneAsk{c.ID, a.r.ID, true, j, false})})
 		}
 	}
-	o.Markdown += "\n\n_Or write your answer here._"
-	return o
+	return m, rows
+}
+
+// askQuestions is an interview for a theme, each text masked before it's
+// escaped (escaping could hide a token from Redact).
+func askQuestions(qs []claude.Question) []tgQuestion {
+	out := make([]tgQuestion, len(qs))
+	for i, q := range qs {
+		out[i].Text = tgEsc(q.Question)
+		for _, o := range q.Options {
+			out[i].Options = append(out[i].Options, tgOption{tgEsc(o.Label), tgEsc(o.Description)})
+		}
+	}
+	return out
 }
 
 // askRows are card c's permission request a's buttons: Allow once, Deny,

@@ -135,14 +135,28 @@ func init() {
 			a.ed("phone_number").SetText("+1 555 0100")
 			a.ed("mirror.Acme").SetText(orgs.MirrorFull)
 			a.ed("mirror.Globex").SetText(orgs.MirrorNotify)
-			// the parts are cut around Log in and Set up, so fields added above them move the cuts along
 			page := dp(466, 100, 1388, 0)
 			rows := func(y0, y1 int) image.Rectangle { return image.Rect(page.Min.X, y0, page.Max.X, y1) }
-			login := s.at("tgLogin")
+			a.ed("theme.Globex").SetText("compact")
+			// each part is cut after scrolling its first button near the top, so parts added above move the cuts along
+			top := func(id string) image.Rectangle {
+				r, ok := s.find(id)
+				for ; !ok; r, ok = s.find(id) {
+					s.u.cfg.list.Position.Offset += int(200 * shotScale)
+				}
+				s.u.cfg.list.Position.Offset += r.Min.Y - page.Min.Y - int(40*shotScale)
+				return s.at(id)
+			}
+			theme := s.at("tgTheme0")
 			orgsAway(s)
-			s.shot("orgs-settings-telegram",
-				cut{"bot", rows(page.Min.Y, login.Min.Y-int(50*shotScale)), false},
-				cut{"account", rows(login.Min.Y-int(32*shotScale), login.Min.Y+int(354*shotScale)), false})
+			s.shot("orgs-settings-telegram", cut{"bot", rows(page.Min.Y, theme.Min.Y-int(40*shotScale)), false})
+			theme = top("tgTheme0")
+			last := s.at("tgTheme" + s.u.orgList[len(s.u.orgList)-1] + "0") // the last organization's choices end the part
+			orgsAway(s)
+			s.shot("orgs-settings-telegram-look", cut{"theme", rows(theme.Min.Y-int(32*shotScale), last.Max.Y+int(4*shotScale)), false})
+			login := top("tgLogin")
+			orgsAway(s)
+			s.shot("orgs-settings-telegram-setup", cut{"account", rows(login.Min.Y-int(32*shotScale), login.Min.Y+int(354*shotScale)), false})
 			s.u.cfg.list.Position.Offset = 5000 // down to the organizations, at the end
 			setup := s.at("tgSetup")
 			orgsAway(s)

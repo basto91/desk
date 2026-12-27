@@ -51,6 +51,7 @@ func (u *ui) loadFolders(d *cfgDialog) {
 	d.langs.ed("bin_days").SetText(strconv.Itoa(orgs.BinDays()))
 	d.langs.old, d.langs.base = true, d.langs.snap()
 	d.phone, d.tgacct, d.diag = loadPhone()
+	d.tgPick = loadTgPick()
 	for _, f := range orgs.Folders(u.root) {
 		p := orgs.Expand(f.Path) // a settings.toml an older desk wrote says ~/Work, Windows' too
 		if rest, ok := strings.CutPrefix(p, u.home); ok && (rest == "" || rest[0] == '/') && filepath.Separator == '/' {

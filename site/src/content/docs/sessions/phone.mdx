@@ -54,11 +54,12 @@ too.
 
 | On the phone | What you can do |
 |---|---|
-| **A permission request** ("Wants to run Bash: …") | **Allow** or **Deny**. It's answered as desk's own Allow once and Deny are; a press on a request already answered says so |
+| **A permission request** (*Permission needed*: the tool, why Claude wants it, the command) | **Allow once**, **Deny** or **Allow every** that tool, as desk's own buttons. The message then says what you chose in its footer and loses its buttons; a press on a request already answered says so |
 | **A file edit** (Edit or Write) | a picture of its diff against the file, the diff folded in the caption (or sent after it as a `.diff` file when long), with **Allow once**, **Deny** and **Allow every Edit**; one with something desk would mask comes as text, as a permission request does |
-| **A question** | its options as buttons when it's a single question with one answer; otherwise reply in your own words |
-| **Its turn, a block, a failure** | the card's last message. Reply to it, and your reply goes to the card's Claude as your next message |
+| **A question** | its options numbered, as buttons when it's a single question with one answer; otherwise reply in your own words |
+| **Its turn, a block, a failure** | the card's last message, under **Claude**. Reply to it, and your reply goes to the card's Claude as your next message |
 
-Each message starts with the card's key and title. A message that isn't a reply to one of the
+Each message is a card's sheet: its title as the heading, then its key and organization, state,
+column and links (ticket, pull request) as fields, a divider, and what it asks or said. A message that isn't a reply to one of the
 bot's goes to desk itself: a command such as `/board` or `/new`, or a question for the desk
 Claude. See [The General chat](/sessions/desk-control/#the-general-chat).

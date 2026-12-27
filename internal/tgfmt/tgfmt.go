@@ -173,18 +173,29 @@ func Redact(s string) string {
 	return s
 }
 
-// Escape makes s literal in Markdown: every ASCII punctuation mark gets a
-// backslash, which CommonMark allows before any of them.
+// Escape makes s literal in a rich message's Markdown. Telegram drops the
+// backslash only before the marks its Markdown uses (any other one shows,
+// as "\/" would), and reads tags and entities, so < and & go as entities.
 func Escape(s string) string {
 	var b strings.Builder
 	for _, r := range s {
-		if r < 128 && strings.ContainsRune("!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~", r) {
+		switch {
+		case r == '<':
+			b.WriteString("&lt;")
+		case r == '&':
+			b.WriteString("&amp;")
+		case strings.ContainsRune(escaped, r):
 			b.WriteByte('\\')
+			b.WriteRune(r)
+		default:
+			b.WriteRune(r)
 		}
-		b.WriteRune(r)
 	}
 	return b.String()
 }
+
+// escaped are the marks Telegram's Markdown takes a backslash before.
+const escaped = "\\`*_[]()#+-.!|{}~>=$"
 
 // Fence is body as a code block in lang, its fence longer than any run of
 // backticks inside.

@@ -24,6 +24,7 @@ var cfgHelp = map[string]string{
 	"telegram":         "orgs/settings#telegram",
 	"telegram.bot":     "orgs/settings#bot",
 	"telegram.account": "orgs/settings#your-account-for-setup",
+	"telegram.theme":   "orgs/settings#theme",
 	"telegram.orgs":    "orgs/settings#organizations",
 	"diag":             "orgs/settings#diagnostics",
 	"bin":              "orgs/settings#bin",

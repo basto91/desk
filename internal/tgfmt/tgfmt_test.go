@@ -138,6 +138,9 @@ func TestQuote(t *testing.T) {
 	if got := Escape("**not bold** _x_ é"); got != `\*\*not bold\*\* \_x\_ é` {
 		t.Fatal(got)
 	}
+	if got := Escape(`cd /a/b && echo "x": 'y'? <b> \ $5`); got != `cd /a/b &amp;&amp; echo "x": 'y'? &lt;b\> \\ \$5` {
+		t.Fatal(got)
+	}
 	if got := Fence("go", "x := 1\n"); got != "```go\nx := 1\n```" {
 		t.Fatal(got)
 	}

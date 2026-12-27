@@ -70,14 +70,18 @@ func (f *fakeTG) said(method, text string) (map[string]any, int64) {
 	defer f.mu.Unlock()
 	for i := len(f.sent) - 1; i >= 0; i-- {
 		b := f.sent[i]
-		if b["method"] == method && strings.Contains(fmt.Sprint(b["text"]), text) {
+		said := fmt.Sprint(b["text"])
+		if rm, ok := b["rich_message"].(map[string]any); ok {
+			said = fmt.Sprint(rm["markdown"])
+		}
+		if b["method"] == method && strings.Contains(said, text) {
 			return b, 101 + int64(i)
 		}
 	}
 	return nil, 0
 }
 
-func tgMsg(chat int64, text string, reply int64) tgbot.Update {
+func tgUpdate(chat int64, text string, reply int64) tgbot.Update {
 	m := &tgbot.Message{ID: 1, Text: text}
 	m.Chat.ID = chat
 	if reply != 0 {
@@ -112,15 +116,15 @@ func TestPhonePair(t *testing.T) {
 	f := newFakeTG(t)
 	phoneOn(t, h, "")
 	c := h.u.b.Add(0, kanban.Card{Title: "x", Org: "Acme", Status: kanban.StatusWaiting})
-	h.u.phoneTell(h.u.b.Card(c.ID), "Your turn") // not paired: nothing
-	f.ups <- tgMsg(42, "/start", 0)
+	h.u.phoneTell(h.u.b.Card(c.ID), "your turn") // not paired: nothing
+	f.ups <- tgUpdate(42, "/start", 0)
 	h.pumpUntil("paired", func() bool { return h.u.phone.chat == 42 })
 	if orgs.PhoneSettings().Chat != 42 || !strings.Contains(h.u.toast, "Phone paired") {
 		t.Fatalf("settings %+v toast %q", orgs.PhoneSettings(), h.u.toast)
 	}
 	h.pumpUntil("hello", func() bool { b, _ := f.said("sendMessage", "paired with this chat"); return b != nil })
-	f.ups <- tgMsg(7, "hi", 0) // a stranger
-	f.ups <- tgMsg(42, "/help", 0)
+	f.ups <- tgUpdate(7, "hi", 0) // a stranger
+	f.ups <- tgUpdate(42, "/help", 0)
 	h.pumpUntil("help", func() bool { b, _ := f.said("sendRichMessage", ""); return b != nil })
 	if b, _ := f.said("sendRichMessage", ""); b["chat_id"] != float64(42) {
 		t.Fatalf("sent to %v", b["chat_id"])
@@ -139,18 +143,25 @@ func TestPhonePermission(t *testing.T) {
 	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r1", Tool: "Bash", Line: "Bash: rm -rf build", Input: json.RawMessage(`{"command":"rm -rf build"}`)}})
 	var sent map[string]any
 	var id int64
-	h.pumpUntil("the request", func() bool { sent, id = f.said("sendMessage", "Wants to run Bash: rm -rf build"); return sent != nil })
+	h.pumpUntil("the request", func() bool { sent, id = f.said("sendRichMessage", "```sh\nBash: rm -rf build"); return sent != nil })
+	if md := fmt.Sprint(sent["rich_message"]); !strings.Contains(md, "### Fix login") || !strings.Contains(md, "- **Column** In progress") || !strings.Contains(md, "### Permission needed") {
+		t.Fatalf("sheet %s", md)
+	}
 	kb, _ := json.Marshal(sent["reply_markup"])
-	if !strings.Contains(string(kb), `"text":"Allow"`) || !strings.Contains(string(kb), `"text":"Deny"`) {
+	if !strings.Contains(string(kb), `"text":"Allow once"`) || !strings.Contains(string(kb), `"text":"Deny"`) {
 		t.Fatalf("buttons %s", kb)
 	}
+	h.pumpUntil("kept", func() bool { return h.u.phone.sheets[id] != "" })
 	f.ups <- tgPress(42, id, "p1")
 	h.pumpUntil("allowed", func() bool { return len(fk.replies) == 1 })
 	if !strings.HasPrefix(fk.replies[0], "r1 allow") || h.u.asks[c.ID] != nil {
 		t.Fatalf("replies %v", fk.replies)
 	}
-	h.pumpUntil("edited", func() bool { b, _ := f.said("editMessageText", "→ Allowed"); return b != nil })
-	f.ups <- tgPress(42, id, "p2") // Deny, too late
+	h.pumpUntil("edited", func() bool { b, _ := f.said("editMessageText", "### Permission needed"); return b != nil })
+	if b, _ := f.said("editMessageText", "<footer>→ Allowed</footer>"); b == nil || b["reply_markup"] != nil {
+		t.Fatalf("edit %v", f.sent[len(f.sent)-1])
+	}
+	f.ups <- tgPress(42, 999, "p2") // Deny, too late, on a message desk kept no sheet of: plain text
 	h.pumpUntil("stale", func() bool { b, _ := f.said("editMessageText", "→ Already answered"); return b != nil })
 
 	h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r2", Tool: "AskUserQuestion",
@@ -159,8 +170,8 @@ func TestPhonePermission(t *testing.T) {
 			Label       string `json:"label"`
 			Description string `json:"description"`
 		}{{Label: "A"}, {Label: "B"}}}}}})
-	h.pumpUntil("the question", func() bool { sent, id = f.said("sendMessage", "Which?"); return sent != nil })
-	f.ups <- tgPress(42, id, "p4") // B
+	h.pumpUntil("the question", func() bool { sent, id = f.said("sendRichMessage", "Which?"); return sent != nil })
+	f.ups <- tgPress(42, id, "p5") // B
 	h.pumpUntil("answered", func() bool { return len(fk.replies) == 2 })
 	if !strings.Contains(fk.replies[1], `"Which?":"B"`) {
 		t.Fatalf("answer %v", fk.replies[1])
@@ -177,11 +188,15 @@ func TestPhoneReply(t *testing.T) {
 	c := h.u.b.Add(h.u.b.Column("Review"), kanban.Card{Title: "Fix login", Org: "Acme", Status: kanban.StatusWaiting, Last: "Done. **Merge** it?"})
 	fk := &fakeClaude{}
 	h.u.procs[c.ID] = fk
-	h.u.phoneTell(h.u.b.Card(c.ID), "Your turn")
+	h.u.phoneTell(h.u.b.Card(c.ID), "your turn")
 	var id int64
-	h.pumpUntil("its turn", func() bool { b, i := f.said("sendMessage", "Done. Merge it?"); id = i; return b != nil })
+	h.pumpUntil("its turn", func() bool {
+		b, i := f.said("sendRichMessage", "**Claude**\n\nDone. **Merge** it?")
+		id = i
+		return b != nil
+	})
 	h.pumpUntil("kept", func() bool { return h.u.phone.cards[id] == c.ID })
-	f.ups <- tgMsg(42, "yes, merge", id)
+	f.ups <- tgUpdate(42, "yes, merge", id)
 	h.pumpUntil("sent", func() bool { return len(fk.prompts) == 1 })
 	if !strings.Contains(fk.prompts[0], "yes, merge") {
 		t.Fatalf("prompt %q", fk.prompts[0])
@@ -190,17 +205,25 @@ func TestPhoneReply(t *testing.T) {
 
 	h.u.mainPane.focused = true
 	n := len(f.sent)
-	h.u.phoneTell(h.u.b.Card(c.ID), "Your turn")
+	h.u.phoneTell(h.u.b.Card(c.ID), "your turn")
 	h.frame()
 	if len(f.sent) != n {
 		t.Fatal("sent while desk was in front")
 	}
 	h.u.phone.always = true
+	h.u.b.Card(c.ID).Last = strings.Repeat("long ", 1000)
+	h.u.phoneTell(h.u.b.Card(c.ID), "your turn")
+	h.pumpUntil("a long reply cut", func() bool { b, _ := f.said("sendRichMessage", "long\n\n…"); return b != nil })
+	if b, _ := f.said("sendRichMessage", "long\n\n…"); len(fmt.Sprint(b["rich_message"])) > phoneText+500 {
+		t.Fatal("a long reply not cut")
+	}
+	h.u.b.Card(c.ID).Last, h.u.b.Card(c.ID).Note = "", "needs the staging password"
+	h.u.phoneTell(h.u.b.Card(c.ID), "blocked") // a block with only its note
+	h.pumpUntil("the note", func() bool { b, _ := f.said("sendRichMessage", "needs the staging password"); return b != nil })
 	f.mu.Lock()
 	f.fail = true
 	f.mu.Unlock()
-	h.u.b.Card(c.ID).Last = strings.Repeat("long ", 1000)
-	h.u.phoneTell(h.u.b.Card(c.ID), "Your turn")
+	h.u.phoneTell(h.u.b.Card(c.ID), "your turn")
 	h.pumpUntil("failure", func() bool { return strings.Contains(h.u.toast, "bot was blocked") })
 }
 
@@ -213,11 +236,11 @@ func TestPhoneOff(t *testing.T) {
 	if h.u.phone != nil {
 		t.Fatal("a phone without a token")
 	}
-	h.u.phoneUpdate(tgMsg(1, "/start", 0)) // no phone: nothing
+	h.u.phoneUpdate(tgUpdate(1, "/start", 0)) // no phone: nothing
 	newFakeTG(t)
 	phoneOn(t, h, "")
 	h.u.phone.pairUntil = time.Now().Add(-time.Second)
-	h.u.phoneUpdate(tgMsg(42, "/start", 0))
+	h.u.phoneUpdate(tgUpdate(42, "/start", 0))
 	h.u.phoneUpdate(tgbot.Update{})
 	if h.u.phone.chat != 0 {
 		t.Fatal("paired late")

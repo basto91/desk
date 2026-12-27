@@ -62,8 +62,8 @@ func TestGeneralTopics(t *testing.T) {
 
 	inbox := h.u.gtThread("inbox")
 	h.u.phoneTell(h.u.b.Card(c.ID), "your turn")
-	h.pumpUntil("told", func() bool { p := f.Last("sendMessage"); return p != nil && strings.Contains(fmtAny(p["text"]), "your turn") })
-	if p := f.Last("sendMessage"); fmt.Sprint(p["message_thread_id"]) != fmt.Sprint(inbox) {
+	h.pumpUntil("told", func() bool { p := f.Last("sendRichMessage"); return p != nil && strings.Contains(fmtAny(p["rich_message"]), "### Fix login") })
+	if p := f.Last("sendRichMessage"); fmt.Sprint(p["message_thread_id"]) != fmt.Sprint(inbox) {
 		t.Fatalf("told in %v, not Inbox %d", p["message_thread_id"], inbox)
 	}
 

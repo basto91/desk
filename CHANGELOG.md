@@ -46,6 +46,12 @@ day). A release's section here is its notes on GitHub. The format follows
   newest first, and makes the one picked a card In progress with its conversation, resuming the
   same session in its folder. A session in a git worktree kept outside the organizations goes to
   the organization of its repository and works in that worktree, which archiving never removes.
+- **Telegram themes.** What desk sends to Telegram takes one of three looks, `[telegram] theme`
+  in `settings.toml`: `ficha` (the sheets, the default), `compact` (a line per thing, with emoji)
+  or `minimal` (plain sentences). Only the layout changes; buttons, pictures and masking stay. Your
+  own themes are Go templates, `<name>.tmpl` in `telegram-themes/` beside `settings.toml`: what one
+  lacks or fails at goes out in `ficha`, and a file that doesn't load is named in a toast. An
+  organization can take its own theme; **Settings → Telegram → Theme** picks them, with a preview.
 
 ### Changed
 
@@ -57,6 +63,13 @@ day). A release's section here is its notes on GitHub. The format follows
   The Infra topic's header shows the organization's own session and lists the card tabs on one
   line. The approval buttons read **Allow** and **Deny**, and an answered request says how
   (*→ approved*, *→ denied*…).
+- **Telegram messages as sheets.** What desk sends to Telegram reads alike: the card's title as
+  the heading, its key, organization, state, column and links (ticket, PR, commit) as fields, then
+  a divider and what it asks or said. The phone's notice of a card that needs you is rich text now,
+  not plain, and keeps its look once a button answers it. Permission requests (cards' and infra's)
+  say the tool, the host and why; a question numbers its options with their descriptions; replies
+  carry **Claude** in bold; a run of tools folds under "Work · N tools"; `/inbox` groups the cards
+  by organization.
 
 ### Fixed
 
@@ -78,6 +91,9 @@ day). A release's section here is its notes on GitHub. The format follows
   the reason off.
 - A card's worktree is made where its folder is when that folder is reached through a symlink
   (on macOS every folder under `/var`): the card no longer points at a path that doesn't exist.
+- Telegram no longer shows backslashes in text desk sends (`\/Users`, `\&\&`, `Error\:`): only
+  the marks Telegram's Markdown reads are escaped, and `<` and `&` go as entities. `/inbox` leaves
+  out the Desk agent, which answers in that chat already, and cuts a long note.
 
 ## [2026.12.08] - 2026-12-08
 

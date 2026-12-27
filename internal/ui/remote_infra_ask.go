@@ -156,7 +156,7 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	}
 	risk := u.rmRisk(org, *a)
 	if !fresh {
-		if o := rmApprovalOut(s.Name, *a, t.AskMedia, risk); cmp.Or(o.Markdown, o.HTML) != t.AskText {
+		if o := u.rmApprovalOut(org, s.Name, *a, t.AskMedia, risk); cmp.Or(o.Markdown, o.HTML) != t.AskText {
 			o.Rows = u.rmApprovalRows(org, *a)
 			j.askEdit = &o
 		}
@@ -179,10 +179,10 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 			}
 		}
 	}
-	o := rmApprovalOut(s.Name, *a, kind, risk)
+	o := u.rmApprovalOut(org, s.Name, *a, kind, risk)
 	if kind != "" && tgfmt.Len(o.HTML) > 1024 { // too long for a caption: as text
 		kind, file = "", nil
-		o = rmApprovalOut(s.Name, *a, "", risk)
+		o = u.rmApprovalOut(org, s.Name, *a, "", risk)
 	}
 	if kind == "photo" && a.Title != "" && !strings.Contains(o.HTML, "</pre>") { // the caption couldn't fold it
 		j.ops = append(j.ops, rmDiffDoc(a.Cmd, "change.diff"))
@@ -207,9 +207,9 @@ func paneNamed(ps []infra.PaneStatus, name string) *infra.PaneStatus {
 	return nil
 }
 
-// rmApprovalOut is approval a of tab as a message's text: rich Markdown,
-// or for a photo or document its caption, as HTML.
-func rmApprovalOut(tab string, a infra.Approval, media, risk string) tgbot.Out {
+// rmApprovalOut is approval a of tab as a message's text: rich Markdown
+// in org's theme, or for a photo or document its caption, as HTML.
+func (u *ui) rmApprovalOut(org, tab string, a infra.Approval, media, risk string) tgbot.Out {
 	cmd := tgfmt.Redact(a.Cmd)
 	if media != "" {
 		what := html.EscapeString(tab) + " wants to run"
@@ -236,24 +236,16 @@ func rmApprovalOut(tab string, a infra.Approval, media, risk string) tgbot.Out {
 		}
 		return tgbot.Out{HTML: h}
 	}
-	what := tgfmt.Escape(tab) + " wants to run"
-	if a.Host != "" {
-		what += " on " + rmCode(a.Host)
-	}
-	body := tgfmt.Fence("sh", cmd)
+	m := &tgMsg{Kind: "approval", Title: "Permission needed", Code: &tgCode{"sh", cmd}}
 	if a.Title != "" {
-		what = tgfmt.Escape(a.Title)
-		body = tgfmt.Details(fmt.Sprintf("Diff · %d lines", strings.Count(cmd, "\n")+1), tgfmt.Fence("diff", cmd))
+		m.Title, m.Code = tgLine(a.Title), &tgCode{"diff", cmd}
 	}
-	md := "🔐 **" + what + "**\n\n"
-	if a.Reason != "" {
-		md += tgfmt.Escape(a.Reason) + "\n\n"
+	host := ""
+	if a.Host != "" {
+		host = rmCode(a.Host)
 	}
-	md += body
-	if risk != "" {
-		md += "\n\n" + tgfmt.Escape(risk)
-	}
-	return tgbot.Out{Markdown: md}
+	m.Fields = []tgField{{"Tab", tgLine(tab)}, {"Host", host}, {"Why", tgLine(a.Reason)}, {"Risk", tgLine(risk)}}
+	return tgbot.Out{Markdown: u.tgMD(org, m)}
 }
 
 // rmCode is s as inline code.

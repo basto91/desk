@@ -259,11 +259,30 @@ Desk Control: the Telegram bot that brings cards that need you to your phone (se
   `[telegram]`) masked like a token in everything desk sends to Telegram, besides the secrets it
   already knows. Save refuses one that doesn't read.
 
+### Theme
+
+<figure class="cut">
+
+![The Telegram page's Theme part: the choices ficha, compact and minimal with ficha lit, a preview of a card's header and a permission request in it, then each organization with default, ficha, compact or minimal, Globex on compact](../../../assets/shots/orgs-settings-telegram-look-theme.png)
+
+<figcaption>Ficha for everything, Globex's group in Compact.</figcaption>
+</figure>
+
+How what desk sends to Telegram looks (`theme` under `[telegram]`; see
+[Themes](/sessions/desk-control/#themes)): **ficha**, **compact**, **minimal**, then your own
+themes, the `.tmpl` files in `telegram-themes/` beside `settings.toml`, read as the page opens. A
+file that didn't load is named under the choices with why. The preview shows a card's header and
+a permission request in the theme picked. Under it, each organization can take another theme for
+its group and the phone's notices of its cards (`theme` under `[telegram.orgs.<Org>]`);
+**default** is the one above. A theme saved that no file gives any more shows as
+*name (missing)*, and its messages take the one above (the organizations') or `ficha` (the
+theme for all).
+
 ### Your account, for setup
 
 <figure class="cut">
 
-![The account part: Not logged in with Log in, App api_id 1234567, App api_hash from Environment variable DESK_TELEGRAM_API_HASH, Your phone number, and Folder](../../../assets/shots/orgs-settings-telegram-account.png)
+![The account part: Not logged in with Log in, App api_id 1234567, App api_hash from Environment variable DESK_TELEGRAM_API_HASH, Your phone number, and Folder](../../../assets/shots/orgs-settings-telegram-setup-account.png)
 
 <figcaption>Saved, not logged in yet.</figcaption>
 </figure>

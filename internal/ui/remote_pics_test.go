@@ -138,9 +138,9 @@ func TestPhoneEditMasked(t *testing.T) {
 	h := newHarness(t)
 	f := remoteOn(t, h, "full")
 	phoneEdit(h, "Write", map[string]any{"file_path": filepath.Join(t.TempDir(), ".env"), "content": "TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789\n"})
-	h.pumpUntil("the text", func() bool { return strings.Contains(said(f), "Wants to run") })
-	if f.Last("sendPhoto") != nil {
-		t.Fatal("a picture of a secret")
+	h.pumpUntil("the text", func() bool { return f.Last("sendRichMessage") != nil })
+	if p := lastPosted(f); !strings.Contains(p, "Permission needed") || strings.Contains(p, "ghp_abc") || f.Last("sendPhoto") != nil {
+		t.Fatalf("a secret on the phone: %q", p)
 	}
 }
 

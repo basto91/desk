@@ -35,6 +35,11 @@ without a line in the topic. The state starts its column's line:
 | ✅ | done |
 | ⏸ | idle |
 
+Its first message, pinned, is the card's sheet: its title as the heading, then a field per line:
+**Card** (its key and organization), **Status**, **Column**, each link by what it is (**Ticket**,
+**PR**, **Commit**, **Link**) with its state, and **Session**: what it has cost, how many turns and
+how much of the context it uses. It changes in place as the card does.
+
 A card that was already talking when you turned its organization on starts its topic with its last
 message, not its whole history.
 
@@ -46,16 +51,18 @@ That depends on what the organization's group gets:
 |---|---|---|---|
 | Your messages written in desk | | ✓ | ✓ |
 | Claude's replies | | ✓ | ✓ |
-| Its tools (commands, edits): each run of them one message, folded under "🔧 N tools · " and the latest step, that grows as the tools come; a command shows the description Claude gave it, a file or argument as code, your home as `~` | | | ✓ |
+| Its tools (commands, edits): each run of them one message, folded under "Work · N tools · " and the latest step, that grows as the tools come; a command shows the description Claude gave it, a file or argument as code, your home as `~` | | | ✓ |
 | Errors, and what other Claudes and leads tell it | | ✓ | ✓ |
 | A turn that ends on you (your turn, blocked, failed, review) | ✓ | | |
 | A permission request or a question, with buttons | ✓ | ✓ | ✓ |
 
 Replies arrive as Claude finishes each one, in Telegram's rich text: headings, lists, tables, code
-blocks. Who said what is in bold (**🧑 You** · _in desk_, **⚠️ Error**, **💬** another Claude or a
-lead), and a divider sits between messages. Messages that come together go as one (up to 16,000
+blocks. Who said what is in bold (**You** · _in desk_, **Claude**, **Error**, or the name of another
+Claude or a lead), and a divider sits between messages. Messages that come together go as one (up to 16,000
 characters), cut where a message would get too long, without cutting a code block. A permission
-request shows its shell command as a highlighted `sh` block. Anything that looks like a token or a private key is masked
+request is a sheet, *Permission needed*: the card, the tool and why Claude wants it (the
+description it gave the command), then its shell command as a highlighted `sh` block. A question
+is one too, its options numbered with their descriptions. Anything that looks like a token or a private key is masked
 (`‹redacted›`) before it leaves your machine, and so is what your own pattern matches
 ([**Also mask**](/orgs/settings/#telegram)). During your **Quiet hours** messages arrive without a
 sound.
@@ -63,15 +70,78 @@ sound.
 Telegram takes about one message every 3 seconds in a group, so a busy card catches up a few
 seconds behind desk.
 
+## Themes
+
+What desk sends (a topic's header, your phone's notices, permission requests, questions, infra
+approvals) takes one of three looks, `theme` under `[telegram]` in `settings.toml`:
+
+| Theme | How it reads |
+|---|---|
+| `ficha` (the default) | the sheets above: a heading, a field per line, a divider, hints in the footer |
+| `compact` | a line per thing, with emoji: 🟡 **Fix login** · `ABC-123` · Acme · Review, then 🔐 **Permission**, 🛠 the tool and why |
+| `minimal` | plain sentences: `ABC-123` wants to run Bash: run the migration, then the command |
+
+An organization can take its own, `theme` under `[telegram.orgs.<Org>]`, for its group and the
+phone's notices of its cards; **Settings → Telegram → Theme** picks both, with a preview. A theme
+changes only the layout: the buttons, what is masked and when messages go stay the same. An
+unknown name is the default.
+
+### Your own themes
+
+A theme is a Go [text/template](https://pkg.go.dev/text/template) file: put `<name>.tmpl` in
+`telegram-themes/` beside `settings.toml` (`~/.config/desk/telegram-themes/`) and set
+`theme = "<name>"`. The name takes lowercase letters, digits, `-` and `_`, and can't be one of
+desk's own or `default`. desk reads the folder when it starts and when you save Settings, and tries each theme on a
+message of every kind: a file that doesn't load (a bad name, a broken template, over 64 KB, no
+message kind in it, one that fails on those messages, or one that breaks the rules below) is
+named in a toast.
+
+The file defines a template per message kind: `notice` (your phone's notice of a card), `header`
+(a topic's pinned header), `permission`, `question` and `approval` (an infra command or change).
+A kind it doesn't define, or fails at, goes out in `ficha`; a failure is told once. A request's
+command or diff always shows: one a theme leaves out is added under it as a code block, so a
+button never approves what you can't see. desk's own
+themes, in `internal/ui/tgthemes/` of desk's repository, are a good start.
+
+Every value comes masked and escaped for Telegram's Markdown (a link's address as it is), so a
+theme only places them:
+
+| Value | What it is |
+|---|---|
+| `.Title` | the message's heading: the card's title, *Permission needed*, *Question* |
+| `.Fields` | the sheet's lines, each `.K` (label) and `.V` (value; empty ones are left out by `ficha`) |
+| `.F "Tool"` | one field's value by its label: `Card`, `Status`, `Column`, `Ticket`, `PR`, `Commit`, `Link`, `Session`, `Tool`, `Why`, `Tab`, `Host`, `Risk` (Haiku's line on an infra command) |
+| `.Links` | the card's links, as fields |
+| `.Card` | the card: `.Key`, `.Org`, `.Title`, `.Status`, `.Emoji`, `.Column`, `.Session` (none on an approval) |
+| `.Code` | the command or diff; `fence .Code` makes it a code block |
+| `.Questions` | a question's `.Text` and `.Options`, each `.Label` and `.Desc` |
+| `.Said`, `.Foot` | what Claude said last (a notice) and the hint for the footer |
+| `.Ask` | a notice's request; `msg .Ask` lays it out by its own kind |
+
+Besides Go's own functions, a theme has `render "name" .` (another template of the file, trimmed),
+`join "sep" a b …` (the parts that aren't empty, `sep` between them), `fence`, `inc` (a number plus
+one, for numbering) and `trimEmpty` (drops an italic or bold left around nothing).
+
+So that a theme can never stall desk, desk weighs it before using it: no template may call
+itself (through `template`, `render` or `msg`), `render` takes a name in quotes, `range` goes
+only over a message's lists (`.Fields`, `.Links`, `.Questions`, `$q.Options`), a theme can't
+plan too much work for one message, and a message's layout, like any text a function makes in
+it, stops at 64 KB.
+
+```
+{{define "header"}}{{.Card.Emoji}} **{{.Title}}** · `{{.Card.Key}}`{{end}}
+{{define "permission"}}{{join "\n\n" (print "🔐 `" .Card.Key "` · " (.F "Tool")) (fence .Code)}}{{end}}
+```
+
 ## Answering from the topic
 
-- **A permission request** ("Wants to run …") comes with **Allow once**, **Deny** and **Allow
-  every Bash** (the tool it asks for, for the rest of desk's run). An **Edit** or **Write** comes
+- **A permission request** (*Permission needed*: the tool, why, the command) comes with **Allow
+  once**, **Deny** and **Allow every Bash** (the tool it asks for, for the rest of desk's run). An **Edit** or **Write** comes
   as a picture of its diff against the file (line numbers, removed lines on red, added on green,
   the first 60 rows and how many more), the diff folded in its caption to copy, or sent after it
   as a `.diff` file when it's too long; a diff with something desk would mask comes as text,
   masked. A **question** with one answer
-  comes with its options. Whichever side answers first counts, desk or the topic; the request's
+  comes with its options, numbered (**1 · main**). Whichever side answers first counts, desk or the topic; the request's
   message then says *→ answered* and loses its buttons.
 - **Anything you write** in the topic goes to the card's Claude as your message, as if typed in
   desk; desk reacts 👀 when it has it. It isn't sent back to the topic. A **picture** goes too,
@@ -140,7 +210,7 @@ reports to its card's topic.
   session reports to the card instead: its results arrive in the card's topic as the peer's
   messages, and what it waits to run comes there too, as below, after any request of the card's
   own Claude. Only a card without a topic leaves its infra session's approvals to the Infra topic.
-- **A command waiting for approval** shows where it runs, Claude's reason, the command, and one
+- **A command waiting for approval** (*Permission needed*) shows the infra tab, the host, Claude's reason, the command, and one
   line from Haiku on what it risks ("🛡 Haiku: changes services. Restarts nginx…"), asked at once
   and filled in when it comes. With **Let /screen show a terminal** on and nothing on the screen
   to mask, it comes as a picture of the terminal it will run in, the command its caption. Its
@@ -187,7 +257,7 @@ whole board. The commands are in the chat's menu:
 | Command | What it does |
 |---|---|
 | `/board`, `/board Acme` | The board as a picture (tiles for open, your turn and done; each column's cards with their key, state and labels; a board too tall for one picture shows fewer cards a column, then counts the columns it leaves out at the bottom), then in words: by column, each card with its state; Done only counted. |
-| `/inbox` | The cards waiting on you: a request, your turn, a block, a failure, a review. |
+| `/inbox` | The cards waiting on you, by organization: a request, your turn, a block, a failure, a review. |
 | `/find login` | Cards on the board and in the archive that match, as desk's search matches. |
 | `/card DESK-12` | One card: its header, notes and last reply. **Start it** when it hasn't started, **Stop its turn** while it works. Reply to the message to write to its Claude. |
 | `/new @Acme fix the login #auth !high tomorrow` | A new card in To do, read as the [new card dialog](/board/cards/) reads it. Without an organization, buttons ask which. **Improve it** runs it through Improve with Claude, as the dialog's Improve (the tickets and pull requests it links read first), and the card takes the draft unless it started meanwhile; **Start it** starts it. |
