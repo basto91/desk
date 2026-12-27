@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"gioui.org/layout"
+	"gioui.org/op"
 
 	"github.com/lfdominguez/desk/internal/orgs"
 	"github.com/lfdominguez/desk/internal/ui/kit"
@@ -30,17 +31,42 @@ const updateEvery = 6 * time.Hour
 // updateTick is the clock of the checks after the first, a var tests tick.
 var updateTick = func() <-chan time.Time { return time.Tick(updateEvery) }
 
+// updateBlinkFor is how long a newly shown chip blinks, every
+// updateBlinkEvery, so a new release is noticed; then it stays still.
+const (
+	updateBlinkFor   = 8 * time.Second
+	updateBlinkEvery = 500 * time.Millisecond
+)
+
 // updState is the update check: the latest release seen and what the user
 // was already told of.
 type updState struct {
 	rel      update.Release
-	newer    bool    // rel is newer than Version
-	checking int     // checks under way
-	err      string  // Check now's failure; the automatic one stays quiet
-	seen     updSeen // kept across restarts
+	newer    bool      // rel is newer than Version
+	checking int       // checks under way
+	err      string    // Check now's failure; the automatic one stays quiet
+	seen     updSeen   // kept across restarts
+	blinked  string    // the release the chip blinked for, once a run
+	blinkEnd time.Time // when its blinking stops
 }
 
-func (s *updState) sig() string { return fmt.Sprint(s.rel.Tag, s.newer, s.checking, s.err, s.seen) }
+func (s *updState) sig() string {
+	return fmt.Sprint(s.rel.Tag, s.newer, s.checking, s.err, s.seen, s.blinked)
+}
+
+// blinkAt is whether a blink ending at end is lit at now, and when it next
+// changes (zero once over). It ends unlit.
+func blinkAt(now, end time.Time) (lit bool, next time.Time) {
+	left := end.Sub(now)
+	if left <= 0 {
+		return false, time.Time{}
+	}
+	step := left % updateBlinkEvery
+	if step == 0 {
+		step = updateBlinkEvery
+	}
+	return int(left/updateBlinkEvery)%2 == 1, now.Add(step)
+}
 
 // updSeen is update.json: the release notified and the one the chip was
 // closed for, so neither comes back until another release.
@@ -149,11 +175,22 @@ func (u *ui) updateChip(gtx layout.Context) layout.Dimensions {
 		return layout.Dimensions{}
 	}
 	k, rel := u.k, u.upd.rel // captured: × changes seen while the row is laid out
+	// blinks where it is seen, not in a window behind others
+	if u.focused && u.upd.blinked != rel.Tag {
+		u.upd.blinked, u.upd.blinkEnd = rel.Tag, gtx.Now.Add(updateBlinkFor)
+	}
+	bg := kit.CPanelCard
+	if lit, next := blinkAt(gtx.Now, u.upd.blinkEnd); !next.IsZero() {
+		if lit {
+			bg = kit.Mix(kit.CPanelCard, kit.CGreen, 0.35)
+		}
+		gtx.Execute(op.InvalidateCmd{At: next})
+	}
 	in := layout.Inset{Top: 5, Bottom: 5, Left: 10, Right: 10}
 	return layout.Inset{Right: 8}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				d, clicked := k.Button(gtx, "tbUpdate", kit.CPanelCard, kit.CHover, kit.RCtl, in, func(gtx layout.Context) layout.Dimensions {
+				d, clicked := k.Button(gtx, "tbUpdate", bg, kit.CHover, kit.RCtl, in, func(gtx layout.Context) layout.Dimensions {
 					return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
 						layout.Rigid(kit.Icon(13, kit.CGreen, kit.IcoDown)),
 						layout.Rigid(kit.HGap(6)),
@@ -165,7 +202,7 @@ func (u *ui) updateChip(gtx layout.Context) layout.Dimensions {
 				return d
 			}),
 			layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-				d, clicked := k.Button(gtx, "tbUpdateX", kit.CPanelCard, kit.CHover, kit.RCtl, layout.UniformInset(6), kit.Icon(11, kit.CText3, kit.IcoX))
+				d, clicked := k.Button(gtx, "tbUpdateX", bg, kit.CHover, kit.RCtl, layout.UniformInset(6), kit.Icon(11, kit.CText3, kit.IcoX))
 				if clicked {
 					u.upd.seen.Dismissed = rel.Tag
 					u.upd.seen.save()

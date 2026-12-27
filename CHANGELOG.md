@@ -9,9 +9,9 @@ day). A release's section here is its notes on GitHub. The format follows
 ### Added
 
 - **macOS: desk tells you of a newer release.** It asks GitHub at start and every 6 hours; a
-  newer one shows on the toolbar (its release page a click away, × hides it until the next one)
-  and as one notification. Settings → General → **Check for updates** turns it off, and **Check
-  now** asks at once.
+  newer one shows on the toolbar, blinking a few seconds when it first shows (its release page a
+  click away, × hides it until the next one), and as one notification. Settings → General →
+  **Check for updates** turns it off, and **Check now** asks at once.
 
 ## [2026.12.27] - 2026-12-27
 
@@ -56,6 +56,7 @@ day). A release's section here is its notes on GitHub. The format follows
   newest first, and makes the one picked a card In progress with its conversation, resuming the
   same session in its folder. A session in a git worktree kept outside the organizations goes to
   the organization of its repository and works in that worktree, which archiving never removes.
+
 ### Changed
 
 - An Edit starts folded, with its **+4 −3**: click it for the diff.

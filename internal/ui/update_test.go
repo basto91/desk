@@ -243,3 +243,50 @@ func TestUpdateToggle(t *testing.T) {
 		t.Fatalf("a Save without the switch asked again: %d", asked.Load())
 	}
 }
+
+// TestUpdateBlinkAt: the blink alternates every updateBlinkEvery, ends
+// unlit and asks for no frame once over.
+func TestUpdateBlinkAt(t *testing.T) {
+	end := time.Unix(1000, 0)
+	for _, c := range []struct {
+		left time.Duration
+		lit  bool
+		next time.Duration
+	}{
+		{updateBlinkEvery + 100*time.Millisecond, true, 100 * time.Millisecond},
+		{2 * updateBlinkEvery, false, updateBlinkEvery},
+		{updateBlinkEvery - time.Millisecond, false, updateBlinkEvery - time.Millisecond},
+	} {
+		now := end.Add(-c.left)
+		lit, next := blinkAt(now, end)
+		if lit != c.lit || next != now.Add(c.next) {
+			t.Errorf("%v left: lit %v next %v", c.left, lit, next.Sub(now))
+		}
+	}
+	if lit, next := blinkAt(end, end); lit || !next.IsZero() {
+		t.Fatalf("over: lit %v next %v", lit, next)
+	}
+}
+
+// TestUpdateChipBlinks: the chip starts blinking once it is drawn in the
+// focused window, once a release; unfocused it waits.
+func TestUpdateChipBlinks(t *testing.T) {
+	h := newHarness(t)
+	fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.updateStart()
+	h.pumpUntil("the check", func() bool { return h.u.upd.checking == 0 })
+	h.frame()
+	if h.u.upd.blinked != "" {
+		t.Fatal("blinked in a window not looked at")
+	}
+	h.u.focused = true
+	h.frame()
+	end := h.u.upd.blinkEnd
+	if h.u.upd.blinked != rel20.Tag || !end.After(time.Now()) {
+		t.Fatalf("blinked %q until %v", h.u.upd.blinked, end)
+	}
+	h.frame()
+	if h.u.upd.blinkEnd != end {
+		t.Fatal("the blink started again")
+	}
+}
