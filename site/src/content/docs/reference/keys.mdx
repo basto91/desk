@@ -9,18 +9,19 @@ the default keys: you can [change them](#changing-shortcuts), and the buttons sh
 Every key with a modifier has <kbd>Ctrl</kbd> or <kbd>Alt</kbd> in it (<kbd>⌘</kbd> on macOS counts
 as <kbd>Ctrl</kbd>). <kbd>Shift</kbd> alone types: <kbd>Shift</kbd>+<kbd>2</kbd> is `@` on many
 layouts. Insert neither types nor edits, so <kbd>Shift</kbd> alone goes with it.
+In a server pane, <kbd>Shift</kbd>+<kbd>Page Up</kbd> and <kbd>Shift</kbd>+<kbd>Page Down</kbd> page the scrollback.
 
 :::note
-Board keys work on the board only: not while you type in a field, not in a dialog, and not in the full-window session view. A card's terminal takes every key, <kbd>Esc</kbd> included, for Claude Code. The infra workspace has its own keys, on <kbd>Ctrl</kbd>+<kbd>Shift</kbd>.
+Board keys work on the board only: not while you type in a field, not in a dialog, and not in the full-window session view. A card's terminal takes every key but the text size's, <kbd>Esc</kbd> included, for Claude Code. The infra workspace has its own keys, on <kbd>Ctrl</kbd>+<kbd>Shift</kbd>.
 :::
 
 ## Anywhere
 
 | Keys | What they do |
 |---|---|
-| <kbd>Esc</kbd> | Backs out of the innermost thing, one per press: the palette, the unlock dialog, the Set up Claude dialog (Later), the autopilot dialog, the server picker, the settings, the card editor (it saves), the new-card dialog, the card menu, the Desk agent's floating card (from its message box), the snooze picker; then clears the search, leaves an answer field, goes back from a subagent or shell to the conversation, closes the rail, the session panel, the full-window session, goes from a card's Review back to its session and from a card's drawings back to the board, and last the selection. |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Opens the command palette. Works over the message box too, but not over a dialog. |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | Opens or closes the [Desk agent's floating card](/sessions/desk-agent/#the-floating-card): desk's own Claude, over the view you're in (from the Desk agent's full window, back to the board with the card open). Works over the message box too, but not over a dialog, a terminal or the servers' panes. |
+| <kbd>Esc</kbd> | Backs out of the innermost thing, one per press: the palette, the unlock dialog, the Set up Claude dialog (Later), the autopilot dialog, the server picker, the settings, the card editor (it saves), the new-card dialog, the card menu, the Desk agent's floating card (from its message box), the Desk agent's secret box (it cancels), the snooze picker; then clears the search, leaves an answer field, goes back from a subagent or shell to the conversation, closes the rail, the session panel, the full-window session, goes from a card's Review back to its session and from a card's drawings back to the board, and last the selection. |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Opens the command palette. Works over the message box too, but not over a dialog, a terminal or the servers' panes. Main window only. |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd> | Opens or closes the [Desk agent's floating card](/sessions/desk-agent/#the-floating-card): desk's own Claude, over the view you're in (from the Desk agent's full window, back to the board with the card open). Works over the message box too, but not over a dialog, a terminal or the servers' panes. Main window only. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> | Opens the session in view (else the selected card's) [in its own window](/sessions/full-window/#in-its-own-window); in that window, puts it back. |
 | <kbd>Ctrl</kbd>+<kbd>=</kbd> (or <kbd>+</kbd>) / <kbd>Ctrl</kbd>+<kbd>-</kbd> | Make the text of the terminals (a card's Claude Code terminal and the servers' panes) and of the session panel bigger or smaller, 10% a press, from 50% to 300%. Also over a field and inside a terminal: the program doesn't get them. |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | The text back to 100%. |
@@ -76,7 +77,7 @@ In the [Done archive](/board/archive/), while no field has the keyboard.
 | Keys | What they do |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Ctrl</kbd>+<kbd>S</kbd> | Create the card. |
-| <kbd>Enter</kbd> (in a one-line field) | Create the card. In the organization field, an unfinished name first takes its best match. |
+| <kbd>Enter</kbd> (in a one-line field) | Create the card. In the organization and folder fields, an unfinished name first takes its best match. |
 | <kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd> (in What to do) | A new line. |
 | <kbd>Ctrl</kbd>+<kbd>J</kbd> | Improve with Claude; again to ask again, or to stop it while it runs. |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste. An image on the clipboard is saved and put in as `![image](path)`. |
@@ -92,6 +93,8 @@ The panel <kbd>E</kbd> opens on an existing card.
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save and close. |
 | <kbd>Enter</kbd> (in a one-line field) | Save and close. |
+| <kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd> (in What to do) | A new line. |
+| <kbd>Ctrl</kbd>+<kbd>V</kbd> (in What to do) | Paste, an image too, as in the new-card dialog. |
 | <kbd>Ctrl</kbd>+<kbd>Backspace</kbd> | Delete the card (<kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it). |
 | <kbd>Esc</kbd> | Close, saving. |
 
@@ -159,12 +162,16 @@ Claude's open request, above the message box. Its letter and digit keys work whi
 | Snooze an alert | <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> | 1 hour, 4 hours, 1 day, 1 week. |
 | Snooze an alert | <kbd>Enter</kbd> (in the field) | Snooze for the time you typed (`2h30m`). |
 | Claude login | <kbd>Enter</kbd> (in the code) | Sign in. |
+| Telegram login | <kbd>Enter</kbd> (in the code or password) | Send it. |
+| Autopilot | <kbd>Enter</kbd> (in Name) | Start it. |
+| The Desk agent's secret box | <kbd>Enter</kbd> | Save the secret. |
+| The Desk agent's secret box | <kbd>Esc</kbd> | Cancel. |
 | Exit with cards at work | <kbd>Enter</kbd> | Exit anyway: the running work stops. |
 | Exit with cards at work | <kbd>Esc</kbd> | Cancel: desk stays open. |
 
 ## Card terminal
 
-The full Claude Code TUI (<kbd>T</kbd>). Every key goes to Claude Code, including <kbd>Esc</kbd>, <kbd>Tab</kbd> and <kbd>Ctrl</kbd> keys. Board keys don't work here.
+The full Claude Code TUI (<kbd>T</kbd>). Every key but the text size's goes to Claude Code, including <kbd>Esc</kbd>, <kbd>Tab</kbd> and <kbd>Ctrl</kbd> keys. Board keys don't work here.
 
 | Keys | What they do |
 |---|---|
@@ -179,7 +186,7 @@ A card's [workspace](/sessions/workspace/). Board keys don't work here.
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> (in the editor) | Save the file. |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> (in the editor) | Undo, redo. |
-| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Open a file: the palette on the workspace's files. |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Open a file: the palette on the workspace's files. Main window only. |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> (in the editor) | Find in the file; <kbd>Enter</kbd> the next match. |
 | <kbd>Ctrl</kbd>+<kbd>H</kbd> (in the editor) | Find and replace; <kbd>Enter</kbd> in **Replace with** replaces the match selected. |
 | <kbd>Ctrl</kbd>+<kbd>G</kbd> (in the editor) | Go to a line. |
@@ -217,14 +224,15 @@ work while you type in the drawing's name, its chat or a frame's name.
 
 ## Infra workspace
 
-In an organization's **Servers** view. These work everywhere in the workspace, terminal panes included.
+In an organization's **Servers** view. These work everywhere in the workspace, terminal panes included. On
+macOS, press <kbd>⌘</kbd> in place of <kbd>Ctrl</kbd>+<kbd>Shift</kbd> (<kbd>⌘</kbd>+<kbd>K</kbd>).
 
 | Keys | What they do |
 |---|---|
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> | The workspace palette: runbooks, files, forwards, notes, reports, health check, audit log, recordings, sharing, broadcast. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>T</kbd> | New pane (split). |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>W</kbd> | Close the pane, or the tab with its last pane. |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Go to that tab of the organization. |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>1</kbd>…<kbd>9</kbd> | Go to that tab of the organization. Not on Linux with most layouts, where <kbd>Shift</kbd> and a digit type a symbol: use <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Page Down</kbd>. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Page Down</kbd> / <kbd>Page Up</kbd> | Go to the organization's next / previous tab (the last goes round to the first). |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> | Show or hide the Claude panel. |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> | Move the keyboard to the Claude message box, and back to the terminal. |
@@ -279,8 +287,8 @@ The infra Claude's approval box takes the keyboard when it opens.
 | Keys | What they do |
 |---|---|
 | <kbd>Y</kbd> or <kbd>Enter</kbd> | Approve. |
-| <kbd>A</kbd> | Always allow this in this organization (not for commands that use a secret). |
-| <kbd>E</kbd> | Edit the command first (not for commands that use a secret). |
+| <kbd>A</kbd> | Always allow this in this organization (not for file or server changes, nor commands that use a secret). |
+| <kbd>E</kbd> | Edit the command first (not for file or server changes, nor commands that use a secret). |
 | <kbd>N</kbd> or <kbd>Esc</kbd> | Deny. |
 | <kbd>Enter</kbd> (editing) | Approve the command as edited. <kbd>Shift</kbd>+<kbd>Enter</kbd> or <kbd>Alt</kbd>+<kbd>Enter</kbd> adds a line; <kbd>Esc</kbd> stops editing. |
 
@@ -332,7 +340,7 @@ A two-pane file manager (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>).
 | Letters | Jump to the first name that starts so. |
 | <kbd>Esc</kbd> | Clear the jump, else cancel a transfer, else close the split. |
 
-<kbd>Ctrl</kbd>+click marks a file, <kbd>Shift</kbd>+click a range. In its prompts: <kbd>Y</kbd> or <kbd>Enter</kbd> confirms a delete; <kbd>O</kbd> overwrites; <kbd>S</kbd> skips a conflict; <kbd>N</kbd> or <kbd>Esc</kbd> cancels. A name or permissions field takes <kbd>Enter</kbd> to apply and <kbd>Esc</kbd> to cancel.
+<kbd>Ctrl</kbd>+click marks a file, <kbd>Shift</kbd>+click a range. In its prompts: <kbd>Y</kbd> or <kbd>Enter</kbd> confirms a delete; <kbd>O</kbd> overwrites (<kbd>Enter</kbd> too, when a copy or move meets an existing file); <kbd>S</kbd> skips a conflict; <kbd>N</kbd> or <kbd>Esc</kbd> cancels. A name or permissions field takes <kbd>Enter</kbd> to apply and <kbd>Esc</kbd> to cancel.
 
 ## Changing shortcuts
 

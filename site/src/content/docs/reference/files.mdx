@@ -76,6 +76,9 @@ Older versions of desk kept `desk.toml` and `ssh_config` in the organization's f
 |---|---|
 | `~/Secure/Claudes/<Org>/` | An organization's own Claude Code profile. Its sessions run with it in place of `~/.claude`: through `bwrap` on Linux, as `CLAUDE_CONFIG_DIR` on macOS and Windows. |
 | `~/Secure/Claudes/claude-<org>.json` | That profile's `~/.claude.json` (the organization's name in lower case), on Linux. Made if missing. On macOS and Windows the profile's own `<Org>/.claude.json` is used. |
+| `.ssh-config-0`, `.ssh-config-1` | In the profile (`~/.claude/` for the default account), on Linux: copies of `~/.ssh/config` and `/etc/ssh/ssh_config` when those are symlinks, which `ssh` refuses inside the sandbox. Made again at each start. 0600. |
+
+desk also reads a profile's `.credentials.json`, to ask for the plan's limits ([usage](/sessions/usage/)).
 
 ## Telegram: `~/.local/state/desk/telegram.session`
 
@@ -119,6 +122,13 @@ Made by a running desk, readable by you only. Without `XDG_RUNTIME_DIR`, they go
 desk's SSH connections to servers live in the process itself (one per server, kept 60 s after
 the last pane closes): there are no `ControlMaster` sockets.
 
+## Files that aren't desk's
+
+| Path | What desk does there |
+|---|---|
+| `~/.ssh/known_hosts` (or the servers file's `UserKnownHostsFile`) | Adds a server's host key once you accept it, and replaces a changed one when you press **Accept new key**. |
+| `<repository>/.git/info/exclude` | Gets a `.worktrees/` line when a card works in its own [worktree](/sessions/review/). |
+
 ## Environment variables
 
 | Variable | What it does |
@@ -134,6 +144,9 @@ the last pane closes): there are no `ControlMaster` sockets.
 | `CLAUDE_PROFILE` | Set inside a per-organization profile; when it's set, desk doesn't nest another profile and uses the one it's in. |
 | `CLAUDE_CONFIG_DIR` | Where Claude Code's config is; desk reads its `.claude.json` for the account's name. |
 | `SSH_AUTH_SOCK` | Your SSH agent, for the infra panes' keys (unless the servers file sets `IdentityAgent`). |
-| `HYPRLAND_INSTANCE_SIGNATURE` | On Hyprland, lets desk raise a session's own window. |
+| `HYPRLAND_INSTANCE_SIGNATURE` | On Hyprland, lets desk raise a session's own window, and gives the shared terminal screen a monitor of its own. |
+| `WAYLAND_DISPLAY`, `DISPLAY`, `XAUTHORITY` | The display, for the clipboard's images and the primary selection. |
+| The one a `token_env` names | That account's or bot's token. |
 | `DESK_JAILED` | Set by desk on what runs in a session's sandbox: `desk` there opens no window. |
-| `DESK_SELF`, `DESK_BUNDLED_GLIBC` | Set by the AppImage: how desk runs itself, and (`DESK_BUNDLED_GLIBC=1`) forcing its bundled glibc. |
+| `DESK_SELF` | Set by the AppImage: how desk runs itself. |
+| `DESK_BUNDLED_GLIBC` | Set it to `1` to make the AppImage use the glibc it bundles. |

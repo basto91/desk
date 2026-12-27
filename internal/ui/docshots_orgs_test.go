@@ -94,8 +94,10 @@ func init() {
 			s.u.cl.profiles = map[string]clProfile{"": {}} // the check at start found it signed in
 			s.click("tbSettings")
 			s.click("cfgOrg" + cfgFolders)
+			bin := s.at("cfgSub" + cfgFolders + "/bin") // the last of desk's pages
+			s.move(f32.Pt(10, 10))
 			s.shot("orgs-settings-general",
-				cut{"nav", dp(202, 40, 450, 322), true},
+				cut{"nav", image.Rect(dp(202, 0, 0, 0).Min.X, dp(0, 40, 0, 0).Min.Y, dp(0, 0, 450, 0).Max.X, bin.Max.Y+scaled(image.Pt(0, 6)).Y), true},
 				cut{"me", dp(466, 100, 1388, 238), false},
 				cut{"langs", dp(466, 244, 1388, 338), false}, // under the 144dp Who am I?
 				cut{"zoom", dp(466, 342, 1388, 412), false},
@@ -357,7 +359,11 @@ func init() {
 			s.u.sayMsg(id, kanban.ChatMsg{Who: "claude", Text: "The **e2e (checkout)** job failed on PR #604: the payment iframe took 12 s to load and the test waits 10. I'll wait for the iframe's ready event instead of a fixed timeout."})
 			s.u.openSession(id)
 			s.settle()
-			s.shot("orgs-cardtools", cut{"calls", dp(240, 596, 1596, 780), true})
+			s.click("pnFold" + id) // its tools
+			n := len(s.u.chat(id))
+			run, reply := s.at(fmt.Sprintf("run%s-%d", id, n-3)), s.at(fmt.Sprintf("msgCopy%s-%d", id, n-1))
+			s.move(f32.Pt(10, 10))
+			s.shot("orgs-cardtools", cut{"calls", sessRows(scaled(image.Pt(233, 0)).X, run.Min.Y-scaled(image.Pt(0, 6)).Y, reply.Min.Y-scaled(image.Pt(0, 8)).Y), true})
 		}},
 		scene{"orgs-models", func(s *shooter) {
 			s.click("tbSettings")

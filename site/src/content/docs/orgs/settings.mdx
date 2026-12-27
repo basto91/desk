@@ -20,7 +20,7 @@ each organization's `desk.toml` (its accounts and everything else it sets).
 
 <figure class="cut">
 
-![The settings' nav: the Search settings box, then the desk group with General, IDE, Search folders, Telegram, Keyboard shortcuts and Diagnostics](../../../assets/shots/orgs-settings-general-nav.png)
+![The settings' nav: the Search settings box, then the desk group with General, IDE, Search folders, Telegram, Keyboard shortcuts, Diagnostics and Bin](../../../assets/shots/orgs-settings-general-nav.png)
 
 <figcaption>The search box, then desk's own pages.</figcaption>
 </figure>
@@ -243,7 +243,7 @@ Desk Control: the Telegram bot that brings cards that need you to your phone (se
 </figure>
 
 - **Bot token**: where the bot's token comes from: **None**, **Environment variable**,
-  **Command**, or **In settings.toml**.
+  **Command**, or **In settings.toml**. A new token counts once desk starts again.
 - The pairing: **Paired with Telegram chat N: the General chat** with **Unpair** (on Save, a
   `/start` within 10 minutes pairs a chat), or *Not paired: send /start to your bot within 10
   minutes of starting desk.*
@@ -312,7 +312,8 @@ next press picks up from there. Next to each organization, *group ready* or
 
 Without logging in, make a group yourself: turn on **Topics** in its settings, add the bot as an
 admin, and send `/link Acme` in it (only from your own account, the one paired with the bot). The
-organization shows *linked by hand*; add that group to the folder yourself.
+organization shows *linked by hand*; add that group to the folder yourself. Linking an organization that is **Off** turns it to **Full**:
+pick less here, or with `/mirror Acme notify`.
 
 ## Diagnostics
 

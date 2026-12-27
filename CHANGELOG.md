@@ -12,6 +12,7 @@ day). A release's section here is its notes on GitHub. The format follows
   Your prompts are blue bands across the whole width, so they're easy to find. Tools used in a row
   fold under **Tools called**, with how many of each kind, how long they took and what failed. What
   Claude asks a subagent, the subagent's work so far (folded) and its final answer are rows of their own.
+  Each tool shows how it went: its time, that it's running or waiting for you, or that it failed.
 - The prompt you're reading under stays pinned at the top, and **Alt+↑** / **Alt+↓** go to your
   previous and next prompt.
 - **Fold all** / **Unfold all** in a session's header.
@@ -55,7 +56,7 @@ day). A release's section here is its notes on GitHub. The format follows
 - Desk Control's topics keep their names (a card's key and ticket, "Infra"): the state moved into
   the pinned header, edited in place, so the topics no longer fill with "renamed the topic" lines.
   The Infra topic's header shows the organization's own session and lists the card tabs on one
-  line. The approval buttons read **Allow** and **Deny**, and an answered request says how
+  line. An infra approval's buttons read **Allow** and **Deny**, and once answered it says how
   (*→ approved*, *→ denied*…).
 
 ### Fixed

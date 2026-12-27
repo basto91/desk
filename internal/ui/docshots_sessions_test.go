@@ -732,11 +732,9 @@ func sessAdhoc(s *shooter) {
 	c := s.u.b.Card(id)
 	c.Title, c.Status, c.Last = adhocTitle(ask), kanban.StatusWaiting, ask
 	s.u.save()
-	board := s.at("pnBoard")
 	row := s.at("side" + "sess:" + id)
 	s.move(sessPt(10, 10))
 	s.settle()
 	s.shot("sess-adhoc",
-		cut{"sessions", image.Rect(0, row.Min.Y-scaled(image.Pt(0, 60)).Y, scaled(image.Pt(232, 0)).X, row.Max.Y+scaled(image.Pt(0, 6)).Y), true},
-		cut{"head", image.Rect(scaled(image.Pt(233, 0)).X, sessTop, board.Max.X+scaled(image.Pt(260, 0)).X, board.Max.Y+scaled(image.Pt(0, 70)).Y), true})
+		cut{"sessions", image.Rect(0, row.Min.Y-scaled(image.Pt(0, 60)).Y, scaled(image.Pt(232, 0)).X, row.Max.Y+scaled(image.Pt(0, 6)).Y), true})
 }

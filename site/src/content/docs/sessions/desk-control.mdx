@@ -10,7 +10,7 @@ machine. desk still does the work: Telegram is another window on it.
 
 Set it up in [Settings → Telegram](/orgs/settings/#telegram): the bot, then **Log in** with your
 account and **Set up / Repair** (or `/link Acme` in a group you made). Each organization stays off
-until you pick what its group gets. A login that doesn't finish (canceled, or a wrong code or
+until you pick what its group gets, or link a group by hand, which turns it to **Full**. A login that doesn't finish (canceled, or a wrong code or
 2FA password) isn't kept, and one Telegram stops taking later is dropped with a note to log in again.
 
 ## A card's topic
@@ -78,7 +78,8 @@ seconds behind desk.
   as an image of your message, its caption the text; **any other file** is saved beside the board
   and named in your message by its path, for Claude to read.
 - **/stop** stops Claude's turn; **/help** says what the topic does. The group's command menu
-  lists them, with the Infra topic's **/screen**, **/servers** and **/quick**.
+  lists them, with the topic's other commands below and the Infra topic's **/screen**,
+  **/servers** and **/quick**.
 - **/review** shows the card's [Review](/sessions/review/) when it works in its own worktree: the
   branch against its base, its commits, each changed file with its lines added and removed, and
   the whole diff as a `.diff` file. **Merge**, **Push** and **Open PR** each ask once more
@@ -146,7 +147,9 @@ reports to its card's topic.
   to mask, it comes as a picture of the terminal it will run in, the command its caption. Its
   buttons: **Allow**, **Deny**, **Always** (allowed in this organization from then on, as the
   window's *always*), **Explain** (Haiku's breakdown of the command, part by part, as a reply) and
-  **Copy** (the command to your phone's clipboard).
+  **Copy** (the command to your phone's clipboard). A command that uses a secret has no **Always**
+  and can't be edited; **Copy** is there for a command of up to 256 characters with nothing in it to
+  mask; keys to send to a program have neither **Explain** nor **Copy**.
 - **Reply to an approval with a command** to run that instead, as the window's Edit does: desk
   reacts ✍, the old message says *→ edited* and the new command is asked again.
 - **A file change** or a servers file edit comes as a picture of its diff, the diff folded in
@@ -190,7 +193,7 @@ whole board. The commands are in the chat's menu:
 | `/inbox` | The cards waiting on you: a request, your turn, a block, a failure, a review. |
 | `/find login` | Cards on the board and in the archive that match, as desk's search matches. |
 | `/card DESK-12` | One card: its header, notes and last reply. **Start it** when it hasn't started, **Stop its turn** while it works. Reply to the message to write to its Claude. |
-| `/new @Acme fix the login #auth !high tomorrow` | A new card in To do, read as the [new card dialog](/board/cards/) reads it. Without an organization, buttons ask which. **Improve it** runs it through Improve with Claude, as the dialog's Improve (the tickets and pull requests it links read first), and the card takes the draft unless it started meanwhile; **Start it** starts it. |
+| `/new @Acme fix the login #auth !high tomorrow` | A new card in To do, read as the [new card dialog](/cards/new-card/) reads it. Without an organization, buttons ask which. **Improve it** runs it through Improve with Claude, as the dialog's Improve (the tickets and pull requests it links read first), and the card takes the draft unless it started meanwhile; **Start it** starts it. |
 | `/session Acme/api why is the build slow?` | An [ad-hoc session](/sessions/adhoc/) in that organization (and folder, when it names one), asked the question when there is one. Without an organization, buttons ask which. Reply to its message to talk to it; with the organization mirrored it gets its topic like a card. |
 | `/tickets`, `/alerts`, `/ci` | Your assigned tickets, Nagios alerts, and the CI that failed or is running; each takes an organization too. |
 | `/digest`, `/digest week` | The [Digest](/board/digest/): today, `yesterday` or `week`, as a picture (a tile and the cards of each part: done, in review, blocked, in progress), then in words. |

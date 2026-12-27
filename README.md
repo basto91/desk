@@ -96,8 +96,8 @@ Taken from `desk demo`: the organizations, tickets and servers are made up.
 |---|---|
 | ![The board: every card a Claude Code session, grouped by organization in the sidebar](docs/screenshots/board.png) | ![A new card's request turned into a full prompt by Improve with Claude](docs/screenshots/improve.png) |
 | **The board.** Every card is a session; Agent Sessions groups them by organization. | **Improve with Claude.** A one-line request becomes a brief: goal, context, steps, done when. |
-| ![A session at work: explained commands, a subagent and the edit as a diff](docs/screenshots/session.png) | ![Claude asking to run git push, with Allow once and Deny](docs/screenshots/permission.png) |
-| **The session.** Commands in plain words, subagents, every edit as a diff. | **Your turn.** Permission prompts and answers right in the conversation. |
+| ![A session at work: your prompt as a blue band, Claude's replies and an open Tools called group with its edits](docs/screenshots/session.png) | ![Claude asking to run git push, with Allow once and Deny](docs/screenshots/permission.png) |
+| **The session.** Your prompts as bands, tools in groups that fold, every edit a click from its diff. | **Your turn.** Permission prompts and answers right in the conversation. |
 | ![An organization's Nagios alerts: web-02 critical, db-01 warning](docs/screenshots/alerts.png) | ![The infra workspace: an SSH pane on web-02 shared with the infra Claude, which found the full disk and fixed it after approval](docs/screenshots/servers.png) |
 | **Alerts.** Each organization's Nagios alerts, next to the work. | **Servers.** SSH panes and a local shell shared with an infra Claude that asks before every change. |
 | ![Acme's drawings: New drawing, Import a file…, then Whiteboard and Login flow with their pictures](docs/screenshots/drawing-list.png) | ![A drawing with its Claude: asked for a cache, it drew one, marked as its own, and suggested an audit log to approve, rework or dismiss](docs/screenshots/drawing-claude.png) |

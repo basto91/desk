@@ -361,10 +361,12 @@ func TestGeneralEdges(t *testing.T) {
 	}
 	h.ask(f, "/card "+a.Key())
 	h.u.b.Delete(a.ID)
+	h.u.save() // or the board keeps showing the cards of before
 	if got := press("Start it"); got != "That card is gone" {
 		t.Fatalf("gone: %s", got)
 	}
 	w := h.u.b.Add(h.u.b.Column("In progress"), kanban.Card{Title: "Busy", Org: "Acme", Status: kanban.StatusWorking})
+	h.u.save()
 	h.u.procs[w.ID] = fake
 	h.ask(f, "/card "+w.Key())
 	if got := press("Stop its turn"); got != "Stopping" {
