@@ -115,7 +115,7 @@ func (w *Workspace) tree() []Org {
 			o := &out[len(out)-1]
 			g := &o.Groups[len(o.Groups)-1]
 			h := hostOf(u.hostRow(i, n))
-			h.Pinned = u.pins[hostKey(n)] || n.Pin // ponytail: a servers file's pin can't be unpinned from the UI
+			h.Pinned = u.pinned(n)
 			g.Hosts = append(g.Hosts, h)
 			if rank[h.State] > rank[o.State] {
 				o.State = h.State
@@ -194,11 +194,27 @@ func (w *Workspace) OpenCard(org, card string) bool {
 // before and after drawing: one that came meanwhile had its Invalidate lost.
 func (w *Workspace) Gen() uint64 { return w.u.gen.Load() }
 
-// TogglePin pins host on top of the host list, or unpins it (kept in the
-// state dir's pins file). UI goroutine.
+// TogglePin pins host on top of the host list, or unpins it, its servers
+// file's #@ pin too (kept in the state dir's pins file). UI goroutine.
 func (w *Workspace) TogglePin(org, group, host string) {
-	w.u.togglePin(hostKey(guiNode{Org: org, Group: group, Label: host}))
-	w.u.inv()
+	st := w.u.d.state.Load() // fresh: desk may toggle before its first Layout
+	if st == nil {
+		return
+	}
+	for _, n := range st.Tree {
+		if n.Host != "" && n.Org == org && n.Group == group && n.Label == host {
+			w.u.togglePin(n)
+			w.u.inv()
+			return
+		}
+	}
+}
+
+// OnEmpty has Layout draw f in the terminals' place while org has no tab
+// open: desk's list of its servers, in place of a "No session" line. UI
+// goroutine.
+func (w *Workspace) OnEmpty(f func(gtx layout.Context, org string) layout.Dimensions) {
+	w.u.empty = f
 }
 
 // Layout draws org's workspace in the space given: its tabs, panes, the

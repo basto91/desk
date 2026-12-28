@@ -45,7 +45,7 @@ type ui struct {
 	claudeW      unit.Dp
 	hlists       map[string]*layout.List // sideways scroll of wide chat pictures, by block
 	closed       map[string]bool         // folded sidebar groups
-	pins         map[string]bool         // pinned hosts (hostKey), kept in stateDir()/pins
+	pins         map[string]bool         // pinned hosts (hostKey), false unpinned over its file, kept in stateDir()/pins
 	sideSel      int                     // the search's keyboard row among the host rows
 	clicks       map[string]*widget.Clickable
 	terms        map[*Term]*termView
@@ -71,6 +71,9 @@ type ui struct {
 	toastUntil                   time.Time
 	lastFlash, lastErr, focusSig string
 	grip                         gripState
+
+	// empty is desk's OnEmpty: what an org's space shows with no tab of it
+	empty func(layout.Context, string) layout.Dimensions
 }
 
 func newUI(d *driver, l guiLayout, invalidate func()) *ui {

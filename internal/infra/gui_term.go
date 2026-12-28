@@ -235,12 +235,15 @@ func (u *ui) terminals(gtx layout.Context) layout.Dimensions {
 		if u.keyTerm != paneNext { // no pane to follow: a later one doesn't take the composer's keys
 			u.keyTerm = nil
 		}
-		title, sub := "No session", "Pick a server in the sidebar, or press "+keys.Short("infra.palette")+"."
+		sz := gtx.Constraints.Max
+		panel(gtx, image.Rectangle{Max: sz}, 0, cPane, color.NRGBA{})
+		if t == nil && u.empty != nil {
+			return u.empty(gtx, u.org)
+		}
+		title, sub := "No session", "Pick a server from the list, or press "+keys.Short("infra.palette")+"."
 		if t != nil {
 			title, sub = t.Org+" · Claude", "No server open yet. Ask Claude to connect to one, or pick a host in the sidebar."
 		}
-		sz := gtx.Constraints.Max
-		panel(gtx, image.Rectangle{Max: sz}, 0, cPane, color.NRGBA{})
 		return layout.Center.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 			return layout.Flex{Axis: layout.Vertical, Alignment: layout.Middle}.Layout(gtx,
 				layout.Rigid(u.lbl(title, 17, cText, fSemi(sansFont))),

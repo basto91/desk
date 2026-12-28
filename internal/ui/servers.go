@@ -7,6 +7,7 @@ import (
 	"image"
 	"image/color"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -62,6 +63,12 @@ func (u *ui) infraFrame() {
 		return
 	}
 	u.infraRead()
+	if u.infraBy == "" { // a detached window draws it between this window's frames
+		if !u.pickShown { // the list in place wasn't drawn last frame: shown again, it opens anew
+			u.pickInline = ""
+		}
+		u.pickShown = false
+	}
 	split := u.splitShown || u.infraBy != "" // a detached window draws it between this window's frames
 	u.splitShown = false
 	if !split {
@@ -244,31 +251,51 @@ func (u *ui) serversClicked(org string, now time.Time) {
 }
 
 // pickRow is one row of the server picker: the org's Claude (host ""), a
-// host, or the last, New server (add).
+// host (pin: shown under Pinned, out of its group), or the last, New
+// server (add).
 type pickRow struct {
 	group string
 	host  infra.Host
 	add   bool
+	pin   bool
 }
 
-// pickRows is org's servers matching q, by group, the org's Claude first
-// and New server last.
+// head is the heading r's row goes under.
+func (r pickRow) head() string {
+	if r.pin {
+		return "Pinned"
+	}
+	return r.group
+}
+
+// pickRows is org's servers matching q: the org's Claude first, the pinned
+// ones, then each group's, and New server last.
 func (u *ui) pickRows(org, q string) []pickRow {
 	o := u.infraOrg(org)
 	if o == nil {
 		return nil
 	}
-	var rs []pickRow
+	var rs, pinned []pickRow
 	if _, ok := fzf.Match(q, org+" claude"); ok {
 		rs = append(rs, pickRow{})
 	}
 	for _, g := range o.Groups {
 		for _, h := range g.Hosts {
-			if _, ok := fzf.Match(q, g.Name+" "+h.Name+" "+h.Addr+" "+h.Meta); ok {
+			if _, ok := fzf.Match(q, g.Name+" "+h.Name+" "+h.Addr+" "+h.Meta); !ok {
+				continue
+			}
+			if h.Pinned {
+				pinned = append(pinned, pickRow{group: g.Name, host: h, pin: true})
+			} else {
 				rs = append(rs, pickRow{group: g.Name, host: h})
 			}
 		}
 	}
+	at := 0 // after the Claude row, when it matched
+	if len(rs) > 0 && rs[0].host.Name == "" {
+		at = 1
+	}
+	rs = slices.Insert(rs, at, pinned...)
 	return append(rs, pickRow{add: true})
 }
 
@@ -291,13 +318,13 @@ func (u *ui) pickServer(org string, r pickRow) {
 	u.view, u.pick = "srv:"+org, ""
 }
 
-// pickAt is the list index of rows[i]: the group headers come before
-// their first host.
+// pickAt is the list index of rows[i]: the headings come before their
+// first host.
 func pickAt(rows []pickRow, i int) int {
-	at, group := 0, "\x00"
+	at, head := 0, "\x00"
 	for j, r := range rows[:i+1] {
-		if r.host.Name != "" && r.group != group {
-			group = r.group
+		if r.host.Name != "" && r.head() != head {
+			head = r.head()
 			at++
 		}
 		if r.add && j == i && i > 0 { // the gap above it
@@ -310,83 +337,12 @@ func pickAt(rows []pickRow, i int) int {
 	return at
 }
 
-// serverPicker is the dialog of all an org's servers, by group, searched as
-// typed; up and down move the selection (the first row at the start), and
-// enter or a click opens its session. Its last row adds a server, and Edit
-// (the selected host's button, or its key) changes one: servers_form.go.
+// serverPicker is the dialog of all an org's servers (a double click on
+// Servers): serverList over a scrim, closed by a press outside it.
 func (u *ui) serverPicker(gtx layout.Context) {
 	org := u.pick
 	if org == "" || u.infra == nil || u.srvForm != nil {
 		return
-	}
-	k := u.k
-	if q := u.pickQ.Text(); q != u.pickLast {
-		u.pickSel, u.pickLast = 0, q
-	}
-	rows := u.pickRows(org, u.pickQ.Text())
-	u.pickSel = max(min(u.pickSel, len(rows)-1), 0)
-	open := func() bool {
-		if u.pickSel < len(rows) {
-			u.pickServer(org, rows[u.pickSel])
-			return true
-		}
-		return false
-	}
-	edit := func() bool {
-		if u.pickSel < len(rows) && rows[u.pickSel].host.Name != "" {
-			u.editServer(org, rows[u.pickSel].host.Name)
-			return true
-		}
-		return false
-	}
-	filters := append(keys.Filters(nil, "picker.edit"), key.Filter{Name: key.NameUpArrow}, key.Filter{Name: key.NameDownArrow},
-		key.Filter{Name: key.NamePageUp}, key.Filter{Name: key.NamePageDown},
-		key.Filter{Name: key.NameReturn}, key.Filter{Name: key.NameEnter})
-	for { // focus-less filters, so they beat the search field's own
-		ev, ok := gtx.Event(filters...)
-		if !ok {
-			break
-		}
-		e, ok := ev.(key.Event)
-		if !ok || e.State != key.Press {
-			continue
-		}
-		if keys.Is("picker.edit", e) {
-			if edit() {
-				return
-			}
-			continue
-		}
-		step := 0
-		switch e.Name {
-		case key.NameUpArrow:
-			step = -1
-		case key.NameDownArrow:
-			step = 1
-		case key.NamePageUp:
-			step = -pickPage
-		case key.NamePageDown:
-			step = pickPage
-		default:
-			if open() {
-				return
-			}
-		}
-		u.pickSel = max(min(u.pickSel+step, len(rows)-1), 0)
-		u.pickReveal(rows)
-	}
-	for {
-		ev, ok := u.pickQ.Update(gtx)
-		if !ok {
-			break
-		}
-		if _, ok := ev.(widget.SubmitEvent); ok && open() {
-			return
-		}
-	}
-	if u.pickFocus {
-		gtx.Execute(key.FocusCmd{Tag: &u.pickQ})
-		u.pickFocus = false
 	}
 	paint.FillShape(gtx.Ops, kit.CScrim, clip.Rect{Max: gtx.Constraints.Max}.Op())
 	for { // a press outside closes it
@@ -413,53 +369,161 @@ func (u *ui) serverPicker(gtx layout.Context) {
 			box := clip.Rect{Max: gtx.Constraints.Max}.Push(gtx.Ops) // its own presses don't close it
 			event.Op(gtx.Ops, &u.pickList)
 			box.Pop()
-			var ws []layout.Widget
-			at := -1
-			if len(rows) > 0 {
-				at = pickAt(rows, u.pickSel)
-			}
-			group := "\x00"
-			for i, r := range rows {
-				if r.host.Name != "" && r.group != group {
-					group = r.group
-					ws = append(ws, func(gtx layout.Context) layout.Dimensions {
-						return layout.Inset{Top: 10, Bottom: 4, Left: 4}.Layout(gtx, k.Lbl(r.group, 12, kit.CText3, kit.Semi(kit.Sans)))
-					})
-				}
-				if r.add && i > 0 {
-					ws = append(ws, kit.VGap(8))
-				}
-				on := len(ws) == at
-				ws = append(ws, func(gtx layout.Context) layout.Dimensions {
-					if !on || r.host.Name == "" {
-						return u.pickItem(gtx, org, r, on)
-					}
-					return layout.Flex{Alignment: layout.Middle}.Layout(gtx, // Edit beside the row, not inside its button
-						layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.pickItem(gtx, org, r, on) }),
-						layout.Rigid(kit.HGap(6)),
-						layout.Rigid(func(gtx layout.Context) layout.Dimensions {
-							d, ok := k.KBtn(gtx, "pickEdit", kit.Ghost, "Edit", keys.Cap("picker.edit"))
-							if ok {
-								u.post = func() { u.editServer(org, r.host.Name) }
-							}
-							return d
-						}))
-				})
-			}
-			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-				layout.Rigid(k.Lbl(org+" · servers", 15, kit.CText, kit.Semi(kit.Sans))),
-				layout.Rigid(kit.VGap(10)),
-				layout.Rigid(kit.Boxed(kit.CPanelCard, kit.CRim, kit.RCtl, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
-					gtx.Constraints.Min.X = gtx.Constraints.Max.X
-					return k.Editor(gtx, &u.pickQ, "Find a server: name, group, address", 13, kit.Sans, kit.CText)
-				})),
-				layout.Rigid(kit.VGap(4)),
-				layout.Rigid(func(gtx layout.Context) layout.Dimensions { // as tall as its rows, up to the window
-					gtx.Constraints.Min.Y = 0
-					return kit.ScrollList(gtx, &u.pickList, len(ws), func(gtx layout.Context, i int) layout.Dimensions { return ws[i](gtx) })
-				}))
+			return u.serverList(gtx, org, false)
 		})(gtx)
 	})
+}
+
+// serverList is all org's servers, by group, searched as typed: the
+// picker's body, and the servers view's while no session of org is open
+// (inline: its keys only while its search has the keyboard, so the Claude
+// panel's composer keeps its own). Up and down move the selection (the
+// first row at the start), enter or a click opens its session. Its last row
+// adds a server; Edit and Pin (the selected host's buttons, or their keys)
+// change one: servers_form.go.
+func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dimensions {
+	k := u.k
+	if q := u.pickQ.Text(); q != u.pickLast {
+		u.pickSel, u.pickLast = 0, q
+	}
+	rows := u.pickRows(org, u.pickQ.Text())
+	u.pickSel = max(min(u.pickSel, len(rows)-1), 0)
+	open := func() bool {
+		if u.pickSel < len(rows) {
+			u.pickServer(org, rows[u.pickSel])
+			return true
+		}
+		return false
+	}
+	host := u.pickSel < len(rows) && rows[u.pickSel].host.Name != ""
+	if !inline || gtx.Focused(&u.pickQ) {
+		filters := append(keys.Filters(nil, "picker.edit", "picker.pin"), key.Filter{Name: key.NameUpArrow}, key.Filter{Name: key.NameDownArrow},
+			key.Filter{Name: key.NamePageUp}, key.Filter{Name: key.NamePageDown},
+			key.Filter{Name: key.NameReturn}, key.Filter{Name: key.NameEnter})
+		for { // focus-less filters, so they beat the search field's own
+			ev, ok := gtx.Event(filters...)
+			if !ok {
+				break
+			}
+			e, ok := ev.(key.Event)
+			if !ok || e.State != key.Press {
+				continue
+			}
+			switch {
+			case keys.Is("picker.edit", e):
+				if host {
+					u.editServer(org, rows[u.pickSel].host.Name)
+					return layout.Dimensions{}
+				}
+				continue
+			case keys.Is("picker.pin", e):
+				if host {
+					u.pickPin(org, rows[u.pickSel])
+					rows = u.pickRows(org, u.pickQ.Text())
+				}
+				continue
+			}
+			step := 0
+			switch e.Name {
+			case key.NameUpArrow:
+				step = -1
+			case key.NameDownArrow:
+				step = 1
+			case key.NamePageUp:
+				step = -pickPage
+			case key.NamePageDown:
+				step = pickPage
+			default:
+				if open() {
+					return layout.Dimensions{}
+				}
+			}
+			u.pickSel = max(min(u.pickSel+step, len(rows)-1), 0)
+			u.pickReveal(rows)
+		}
+	}
+	for {
+		ev, ok := u.pickQ.Update(gtx)
+		if !ok {
+			break
+		}
+		if _, ok := ev.(widget.SubmitEvent); ok && open() {
+			return layout.Dimensions{}
+		}
+	}
+	if u.pickFocus {
+		gtx.Execute(key.FocusCmd{Tag: &u.pickQ})
+		u.pickFocus = false
+	}
+	var ws []layout.Widget
+	at := -1
+	if len(rows) > 0 {
+		at = pickAt(rows, u.pickSel)
+	}
+	head := "\x00"
+	for i, r := range rows {
+		if r.host.Name != "" && r.head() != head {
+			head = r.head()
+			ws = append(ws, func(gtx layout.Context) layout.Dimensions {
+				return layout.Inset{Top: 10, Bottom: 4, Left: 4}.Layout(gtx, k.Lbl(r.head(), 12, kit.CText3, kit.Semi(kit.Sans)))
+			})
+		}
+		if r.add && i > 0 {
+			ws = append(ws, kit.VGap(8))
+		}
+		on := len(ws) == at
+		ws = append(ws, func(gtx layout.Context) layout.Dimensions {
+			if !on || r.host.Name == "" {
+				return u.pickItem(gtx, org, r, on)
+			}
+			pin, pinCap := "Pin", keys.Cap("picker.pin")
+			if r.host.Pinned {
+				pin = "Unpin"
+			}
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx, // Edit and Pin beside the row, not inside its button
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.pickItem(gtx, org, r, on) }),
+				layout.Rigid(kit.HGap(6)),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.KBtn(gtx, "pickPin", kit.Ghost, pin, pinCap)
+					if ok {
+						u.post = func() { u.pickPin(org, r) }
+					}
+					return d
+				}),
+				layout.Rigid(kit.HGap(6)),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.KBtn(gtx, "pickEdit", kit.Ghost, "Edit", keys.Cap("picker.edit"))
+					if ok {
+						u.post = func() { u.editServer(org, r.host.Name) }
+					}
+					return d
+				}))
+		})
+	}
+	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+		layout.Rigid(k.Lbl(org+" · servers", 15, kit.CText, kit.Semi(kit.Sans))),
+		layout.Rigid(kit.VGap(10)),
+		layout.Rigid(kit.Boxed(kit.CPanelCard, kit.CRim, kit.RCtl, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return k.Editor(gtx, &u.pickQ, "Find a server: name, group, address", 13, kit.Sans, kit.CText)
+		})),
+		layout.Rigid(kit.VGap(4)),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions { // as tall as its rows, up to the space given
+			gtx.Constraints.Min.Y = 0
+			return kit.ScrollList(gtx, &u.pickList, len(ws), func(gtx layout.Context, i int) layout.Dimensions { return ws[i](gtx) })
+		}))
+}
+
+// pickPin pins r's server first in the list, or unpins it, and keeps it
+// the selected row where it moves to.
+func (u *ui) pickPin(org string, r pickRow) {
+	u.infra.TogglePin(org, r.group, r.host.Name)
+	u.infraRead()
+	for i, x := range u.pickRows(org, u.pickQ.Text()) {
+		if x.group == r.group && x.host.Name == r.host.Name {
+			u.pickSel = i
+		}
+	}
 }
 
 // pickPage is how many rows page up and down move the picker's selection.

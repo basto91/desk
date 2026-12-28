@@ -1301,16 +1301,44 @@ func TestGMPins(t *testing.T) {
 	if hostKey(n) != "Acme/web/web1" {
 		t.Errorf("hostKey %q", hostKey(n))
 	}
-	u.togglePin("Acme/web/web1")
-	u.togglePin("Acme/web/web2")
+	u.togglePin(n)
+	u.togglePin(guiNode{Org: "Acme", Group: "web", Label: "web2"})
 	if p := loadPins(); !p["Acme/web/web1"] || !p["Acme/web/web2"] || len(p) != 2 {
 		t.Errorf("pins %v", p)
 	}
-	u.togglePin("Acme/web/web1")
+	u.togglePin(n)
 	if p := loadPins(); p["Acme/web/web1"] || len(p) != 1 {
 		t.Errorf("unpinned %v", p)
 	}
 	if b, _ := os.ReadFile(pinsPath()); string(b) != "Acme/web/web2\n" {
+		t.Errorf("pins file %q", b)
+	}
+}
+
+// TestGMPinsFile: a servers file's #@ pin is undone by an override the
+// pins file keeps as !key, and pinning it again drops the override.
+func TestGMPinsFile(t *testing.T) {
+	h := newGM(t)
+	u := h.u
+	db := guiNode{Org: "Acme", Group: "db", Label: "db1", Pin: true}
+	if !u.pinned(db) {
+		t.Fatal("the file's pin isn't one")
+	}
+	u.togglePin(db)
+	if u.pinned(db) {
+		t.Fatal("still pinned")
+	}
+	if b, _ := os.ReadFile(pinsPath()); string(b) != "!Acme/db/db1\n" {
+		t.Errorf("pins file %q", b)
+	}
+	if p, ok := loadPins()["Acme/db/db1"]; !ok || p {
+		t.Errorf("loaded %v %v", p, ok)
+	}
+	u.togglePin(db)
+	if !u.pinned(db) {
+		t.Fatal("not pinned again")
+	}
+	if b, _ := os.ReadFile(pinsPath()); string(b) != "" {
 		t.Errorf("pins file %q", b)
 	}
 }
@@ -2670,4 +2698,26 @@ func TestGMSudoBar(t *testing.T) {
 	h.draw(w)
 	tb.Panes[0].Focused = false // only the focused pane offers it
 	h.draw(w)
+}
+
+// TestGMEmpty: with no tab of the org shown, frame hands the terminals'
+// space to desk's OnEmpty (Acme's), and not once a tab of it is open.
+func TestGMEmpty(t *testing.T) {
+	h := newGM(t)
+	var got []string
+	h.u.empty = func(gtx layout.Context, org string) layout.Dimensions {
+		got = append(got, org)
+		return layout.Dimensions{Size: gtx.Constraints.Max}
+	}
+	h.set(&guiState{Tree: gmTree()})
+	h.frame("Acme")
+	if len(got) != 1 || got[0] != "Acme" {
+		t.Fatalf("no tab: %v", got)
+	}
+	got = nil
+	h.set(&guiState{Tree: gmTree(), Tabs: []guiTab{{Key: &Tab{}, Name: "Acme", Org: "Acme", OrgOnly: true}}})
+	h.frame("Acme")
+	if len(got) != 0 {
+		t.Fatalf("a tab open: %v", got)
+	}
 }

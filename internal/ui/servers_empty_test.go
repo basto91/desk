@@ -1,0 +1,101 @@
+package ui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"gioui.org/io/key"
+
+	"github.com/lfdominguez/desk/internal/infra"
+	"github.com/lfdominguez/desk/internal/testwait"
+)
+
+// emptyHarness shows Acme's servers view with no session open, its servers
+// file holding hosts (none: no file at all).
+func emptyHarness(t *testing.T, hosts ...string) *harness {
+	t.Helper()
+	for _, v := range []string{"XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_RUNTIME_DIR", "XDG_CACHE_HOME"} {
+		t.Setenv(v, t.TempDir()) // never the user's infra session
+	}
+	h := newHarness(t)
+	if len(hosts) > 0 {
+		text := "#@ group web\n"
+		for _, n := range hosts {
+			text += "Host " + n + "\n"
+		}
+		if err := os.WriteFile(filepath.Join(h.u.root, "Acme", ".desk", "ssh_config"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.u.infra = infra.New(h.u.root, func() {})
+	h.u.infra.OnEmpty(h.u.serversEmpty)
+	t.Cleanup(h.u.infra.Close)
+	h.u.view = "srv:Acme"
+	h.frame()
+	h.frame()
+	return h
+}
+
+// TestServersEmptyList: with nothing open, the servers view is the server
+// list, its search with the keyboard; arrows and enter open a server, and
+// the list goes, to open anew when it shows again.
+func TestServersEmptyList(t *testing.T) {
+	h := emptyHarness(t, "web-01", "web-02")
+	if h.u.pickInline != "Acme" || h.u.pickNoFile != "" || h.u.pick != "" {
+		t.Fatalf("inline %q, no file %q, picker %q", h.u.pickInline, h.u.pickNoFile, h.u.pick)
+	}
+	if !h.r.Source().Focused(&h.u.pickQ) {
+		t.Fatal("the search hasn't the keyboard")
+	}
+	h.send(press(key.NameDownArrow, 0), press(key.NameDownArrow, 0)) // web-02
+	h.send(press(key.NameReturn, 0))
+	for end := time.Now().Add(testwait.Long); time.Now().Before(end) && h.u.pickInline != ""; time.Sleep(50 * time.Millisecond) {
+		h.frame()
+	}
+	if h.u.pickInline != "" {
+		t.Fatal("the list stayed with a session open")
+	}
+	if o := h.u.infraOrg("Acme"); o == nil || !o.Groups[0].Hosts[1].Open {
+		t.Fatalf("web-02 isn't open: %+v", o)
+	}
+}
+
+// TestServersEmptyNoFile: an org with no servers file says where New server
+// makes it, and Import from Ásbrú opens its settings on Servers; the first
+// server saved takes the line away.
+func TestServersEmptyNoFile(t *testing.T) {
+	h := emptyHarness(t)
+	if !strings.HasSuffix(h.u.pickNoFile, filepath.Join("Acme", ".desk", "ssh_config")) {
+		t.Fatalf("no file %q", h.u.pickNoFile)
+	}
+	if rows := h.u.pickRows("Acme", ""); len(rows) != 3 || !rows[2].add { // Claude, this machine, New server
+		t.Fatalf("rows %+v", rows)
+	}
+	h.clickButton("pickAsbru")
+	h.frame()
+	if h.u.cfg == nil || h.u.cfg.org != "Acme" || h.u.cfg.page() != "servers" {
+		t.Fatalf("settings %+v", h.u.cfg)
+	}
+	h.u.cfg = nil
+	h.u.openServerForm("Acme", nil, "db-01", "")
+	h.u.srvForm.ed[sfAddr].SetText("192.0.2.20")
+	h.u.saveServer()
+	if h.u.pickNoFile != "" || h.u.srvForm != nil {
+		t.Fatalf("after the first server: no file %q, form %v", h.u.pickNoFile, h.u.srvForm)
+	}
+}
+
+// TestServersEmptyKeysOnlyFocused: the list's keys wait while its search
+// hasn't the keyboard (the Claude panel's composer may have it).
+func TestServersEmptyKeysOnlyFocused(t *testing.T) {
+	h := emptyHarness(t, "web-01", "web-02")
+	h.r.Source().Execute(key.FocusCmd{}) // the keyboard elsewhere
+	h.frame()
+	h.send(press(key.NameDownArrow, 0))
+	if h.u.pickSel != 0 {
+		t.Fatalf("an arrow moved it without the keyboard: %d", h.u.pickSel)
+	}
+}

@@ -196,6 +196,14 @@ func init() {
 			srvState(s, "web-02", infra.Connected, 30*time.Second)
 			s.shot("srv-done", cut{"claude", dp(1200, 75, 1600, 950), true})
 		}},
+		scene{"srv-empty", func(s *shooter) {
+			srvStart(s) // nothing open: the list in the terminals' place
+			s.settle()
+			top, end := s.at("pick/"), s.at("pick+new")
+			box := image.Rect(top.Min.X-int(16*shotScale), top.Min.Y-int(84*shotScale), top.Max.X+int(16*shotScale), end.Max.Y+int(16*shotScale))
+			orgsAway(s)
+			s.shot("srv-empty", cut{"list", box, true})
+		}},
 		scene{"srv-picker", func(s *shooter) {
 			srvStart(s)
 			srvOpen(s, "db", "db-01")

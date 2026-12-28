@@ -145,6 +145,7 @@ func (u *ui) saveServer() {
 		return
 	}
 	u.srvForm = nil
+	u.pickNoFile = "" // the form's change made the file, if it wasn't there
 	if u.infra != nil {
 		u.infra.Reload() // the picker and the sidebar list it, and panes connect with it
 	}

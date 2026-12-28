@@ -68,6 +68,7 @@ var All = []Binding{
 
 	{ID: "settings.save", Scope: "Dialogs", What: "Save the settings", Def: []Chord{ctl("S")}},
 	{ID: "picker.edit", Scope: "Dialogs", What: "Edit the selected server (server picker)", Def: []Chord{ctl("E")}},
+	{ID: "picker.pin", Scope: "Dialogs", What: "Pin the selected server first, or unpin it (server picker)", Def: []Chord{ctl("P")}},
 	{ID: "dialog.snooze", Scope: "Dialogs", What: "Snooze an alert 1 h, 4 h, 1 day, 1 week", Fixed: "1 2 3 4"},
 
 	{ID: "term.paste", Scope: "Card terminal", What: "Paste an image as its path (else Claude Code gets Ctrl+V)", Fixed: "Ctrl+V"},

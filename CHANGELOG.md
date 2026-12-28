@@ -6,6 +6,15 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **The server list where nothing is open.** An organization's Servers view with no session shows
+  its servers in place of "No session" (which sent you to a sidebar that lists only open ones):
+  type a name and press Enter. An organization with no servers file says where New server makes
+  it, with Import from Ásbrú beside it.
+- **Pins.** Pin a server first in the list (Pin or Ctrl+P), and unpin one its servers file pins,
+  for you only.
+
 ## [2026.12.28] - 2026-12-28
 
 ### Added

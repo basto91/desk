@@ -161,3 +161,56 @@ func TestPickerEnter(t *testing.T) {
 		}
 	}
 }
+
+// TestPickerPinned: a pinned server comes first, under Pinned, and only
+// there; enter on it opens it in its own group.
+func TestPickerPinned(t *testing.T) {
+	h := pickerHarness(t, 3)
+	h.u.infra.TogglePin("Acme", "web", "h02")
+	h.frame()
+	rows := h.u.pickRows("Acme", "")
+	var names []string
+	for _, r := range rows {
+		names = append(names, r.head()+":"+r.host.Name)
+	}
+	if got := strings.Join(names, " "); got != ": Pinned:h02 web:h00 web:h01 this machine:local :" {
+		t.Fatalf("rows %s", got)
+	}
+	if rows[1].group != "web" || !rows[1].pin {
+		t.Fatalf("pinned row %+v", rows[1])
+	}
+	if got := pickAt(rows, 2); got != 4 { // Claude, Pinned, h02, web, h00
+		t.Fatalf("h00 at %d", got)
+	}
+	h.send(press(key.NameDownArrow, 0), press(key.NameReturn, 0))
+	for end := time.Now().Add(testwait.Long); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		h.frame()
+		for _, o := range h.u.infra.Tree() {
+			for _, g := range o.Groups {
+				for _, x := range g.Hosts {
+					if x.Open && x.Name == "h02" && g.Name == "web" {
+						return
+					}
+				}
+			}
+		}
+	}
+	t.Fatal("h02 didn't open")
+}
+
+// TestPickerPinKey: Ctrl+P pins the selected server, which moves under
+// Pinned still selected, and again unpins it.
+func TestPickerPinKey(t *testing.T) {
+	h := pickerHarness(t, 3)
+	h.send(press(key.NameDownArrow, 0), press(key.NameDownArrow, 0)) // h01
+	h.send(press("P", key.ModShortcut))
+	rows := h.u.pickRows("Acme", "")
+	if r := rows[h.u.pickSel]; !r.pin || r.host.Name != "h01" || h.u.pickSel != 1 {
+		t.Fatalf("after pin: sel %d %+v", h.u.pickSel, r)
+	}
+	h.send(press("P", key.ModShortcut))
+	rows = h.u.pickRows("Acme", "")
+	if r := rows[h.u.pickSel]; r.pin || r.host.Name != "h01" || h.u.pickSel != 2 {
+		t.Fatalf("after unpin: sel %d %+v", h.u.pickSel, r)
+	}
+}

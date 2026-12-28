@@ -41,27 +41,49 @@ func hostKey(n guiNode) string { return n.Org + "/" + n.Group + "/" + n.Label }
 
 func pinsPath() string { return filepath.Join(stateDir(), "pins") }
 
-// loadPins reads the pinned hosts, one hostKey a line.
+// loadPins reads the pins: a hostKey a line pinned, "!" and one unpinned
+// over its servers file's #@ pin.
 func loadPins() map[string]bool {
 	pins := map[string]bool{}
 	b, _ := os.ReadFile(pinsPath())
 	for _, l := range strings.Split(string(b), "\n") {
-		if l != "" {
+		if k, off := strings.CutPrefix(l, "!"); off && k != "" {
+			pins[k] = false
+		} else if l != "" {
 			pins[l] = true
 		}
 	}
 	return pins
 }
 
-func (u *ui) togglePin(k string) {
-	if u.pins[k] {
+// pinned is whether host n shows pinned: the user's pin or unpin, else its
+// servers file's #@ pin.
+func (u *ui) pinned(n guiNode) bool {
+	if p, ok := u.pins[hostKey(n)]; ok {
+		return p
+	}
+	return n.Pin
+}
+
+// togglePin pins host n or unpins it; an override that says what its file
+// already does goes, so the file's pin counts again.
+func (u *ui) togglePin(n guiNode) {
+	k, on := hostKey(n), !u.pinned(n)
+	if on == n.Pin {
 		delete(u.pins, k)
 	} else {
-		u.pins[k] = true
+		u.pins[k] = on
 	}
 	u.treeOf = nil // Tree shows the pins
+	var lines []string
+	for _, k := range slices.Sorted(maps.Keys(u.pins)) {
+		if !u.pins[k] {
+			k = "!" + k
+		}
+		lines = append(lines, k+"\n")
+	}
 	os.MkdirAll(stateDir(), 0o700)
-	os.WriteFile(pinsPath(), []byte(strings.Join(slices.Sorted(maps.Keys(u.pins)), "\n")+"\n"), 0o600)
+	os.WriteFile(pinsPath(), []byte(strings.Join(lines, "")), 0o600)
 }
 
 // hostTab is the session already open on host n, or -1.
@@ -147,7 +169,7 @@ func (u *ui) sideRows() []sideRow {
 	if len(q) == 0 {
 		var pinned []sideRow
 		for i, n := range tree {
-			if n.Host != "" && n.Depth == 2 && (u.pins[hostKey(n)] || n.Pin) {
+			if n.Host != "" && n.Depth == 2 && u.pinned(n) {
 				r := u.hostRow(i, n)
 				r.pin, r.key = true, hostKey(n)
 				if r.dot == cIdle {
@@ -444,7 +466,7 @@ func (u *ui) hostLine(gtx layout.Context, r sideRow, cur bool) layout.Dimensions
 		u.openHost(r.i)
 	}
 	for pinC.Clicked(gtx) {
-		u.togglePin(r.key)
+		u.togglePin(u.st.Tree[r.i])
 		gtx.Execute(op.InvalidateCmd{})
 	}
 	for addC.Clicked(gtx) {
@@ -505,7 +527,7 @@ func (u *ui) hostLine(gtx layout.Context, r sideRow, cur bool) layout.Dimensions
 	})
 	if hover {
 		col := cText3
-		if u.pins[r.key] {
+		if u.pinned(u.st.Tree[r.i]) {
 			col = cOrange
 		}
 		ib := func(cl *widget.Clickable, c color.NRGBA, draw func(*clip.Path, float32)) layout.Widget {

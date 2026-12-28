@@ -36,10 +36,23 @@ The header reads like the board's: the organization, then a sentence about its s
   - Red: Nagios has an alert on it.
   - Grey: no session.
 
-### Every server: the picker
+### Every server: the list
 
-**Double-click Servers** to see all the organization's servers, grouped as in its servers file,
-with the organization's own Claude first.
+With no session of the organization open, the workspace shows **the list of its servers** where
+the terminals go, grouped as in its servers file, with the organization's own Claude first. Its
+search has the keyboard as it opens, so you can type a server's name and press <kbd>Enter</kbd>.
+
+<figure class="cut">
+
+![The list in place: "Globex · servers", a search field "Find a server: name, group, address", Globex Claude, then web-01 and web-02 under web, db-01 and db-02 under db, each with its address, local under this machine, and New server last](../../../assets/shots/srv-empty-list.png)
+
+<figcaption>Globex's servers, nothing open yet: the first server is one Enter away.</figcaption>
+</figure>
+
+An organization with no servers file says so above the list, and where **New server** makes it,
+with **Import from Ásbrú**, which opens its settings on [Servers](/servers/asbru/).
+
+Once sessions are open, **double-click Servers** for the same list as a picker over them.
 
 <figure class="cut">
 
@@ -52,6 +65,10 @@ The search uses the same [fzf syntax](/board/search/) as the board. <kbd>↑</kb
 move the selection (<kbd>Page Up</kbd> and <kbd>Page Down</kbd> a page at a time) and
 <kbd>Enter</kbd> opens it; a click opens any row. Either opens the server's session, or goes to it
 if it's already open. A long list shows a scrollbar. A click outside closes the picker.
+
+**Pin** beside the selected server, or <kbd>Ctrl</kbd>+<kbd>P</kbd>, puts it first, under
+**Pinned**; again unpins it. A server pinned by its servers file's `#@ pin` unpins the same way,
+for you only: the file stays as it is.
 
 Pick **Globex Claude** for the organization-wide session: a Claude with no terminal yet, which
 connects to the servers you ask it about.
@@ -74,9 +91,9 @@ that server's own lines; its name can't change there.
 
 <figure class="cut">
 
-![The picker's web-01 row selected, with Edit and Ctrl+E beside it](../../../assets/shots/srv-picker-edit-row.png)
+![The picker's web-01 row selected, with Pin and Ctrl+P, Edit and Ctrl+E beside it](../../../assets/shots/srv-picker-edit-row.png)
 
-<figcaption>Edit shows on the selected server only.</figcaption>
+<figcaption>Pin and Edit show on the selected server only.</figcaption>
 </figure>
 
 <figure class="cut">
