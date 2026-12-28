@@ -149,7 +149,7 @@ blocks:
 |---|---|---|
 | `servers` | none | the servers file: where it is and what it holds (or where it goes, when there's none yet). Allowed without asking |
 | `add_server` | `name`, `reason` (one sentence for you), and any of `hostname`, `user`, `port`, `identity_file`, `group`, `desc`, `options` | adds a `Host` block: at the end of its group's section (a new group goes at the end of the file), or with no group before the first one. Makes the file when there's none |
-| `edit_server` | `name`, `reason`, and what changes | changes only what's given: a keyword replaces every line of it in the server's block, where the first one was; an `options` key with an empty value removes it; `group` moves the block to that group |
+| `edit_server` | `name`, `reason`, and what changes | changes only what's given: a keyword replaces every line of it in the server's block, where the first one was; an `options` key with an empty value removes it; `group` moves the block to that group, `ungroup` (true) out of every group, before the file's first `#@ group` |
 | `remove_server` | `name`, `reason` | removes its block, or only its name from a `Host` line that names several |
 
 - `identity_file` comes with `IdentitiesOnly yes`, so ssh offers only that key, not every key in

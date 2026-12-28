@@ -113,7 +113,11 @@ func ServerDiff(was, now ServerArgs) ServerArgs {
 		}
 		d.Options["#@ password"] = q
 	}
-	if now.Group != was.Group { // ponytail: "" keeps its group; out of every group is a change by hand
+	switch {
+	case now.Group == was.Group:
+	case now.Group == "":
+		d.Ungroup = true
+	default:
 		d.Group = now.Group
 	}
 	return d

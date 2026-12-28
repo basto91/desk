@@ -16,6 +16,8 @@ day). A release's section here is its notes on GitHub. The format follows
   for you only.
 - **Remove a server** from its Edit form: a second press confirms, and the toast's Undo puts the
   servers file back (unless it changed in between).
+- **Out of every group.** Empty a server's Group in its Edit form and it moves out of every group;
+  the Claudes' `edit_server` takes `ungroup` for the same.
 
 ## [2026.12.28] - 2026-12-28
 

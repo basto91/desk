@@ -118,6 +118,26 @@ func TestPickerEditButton(t *testing.T) {
 	}
 }
 
+// TestPickerUngroup: emptying the form's group takes the server out of
+// every group, before the file's first section.
+func TestPickerUngroup(t *testing.T) {
+	h := pickerHarness(t, 2)
+	h.send(press(key.NameDownArrow, 0), press(key.NameDownArrow, 0))
+	h.send(press("E", key.ModShortcut))
+	f := h.u.srvForm
+	if f == nil || f.was == nil || f.was.Name != "h01" {
+		t.Fatalf("form %+v", f)
+	}
+	f.ed[sfGroup].SetText("")
+	h.clickButton("sfSave")
+	if h.u.srvForm != nil || !strings.Contains(h.u.toast, "Saved h01") {
+		t.Fatalf("form %v, toast %q", h.u.srvForm, h.u.toast)
+	}
+	if got := h.acmeServers(); !strings.HasPrefix(got, "Host h01\n\n#@ group web\nHost h00\n") {
+		t.Fatalf("file:\n%s", got)
+	}
+}
+
 // TestServerFormErrors: what's wrong shows under the fields and the form
 // stays; typing again clears it. A server the file can't give opens nothing.
 func TestServerFormErrors(t *testing.T) {

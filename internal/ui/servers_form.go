@@ -121,7 +121,7 @@ func (f *srvForm) args() (infra.ServerArgs, error) {
 
 // none is whether ServerDiff's change changes nothing.
 func none(d infra.ServerArgs) bool {
-	return d.HostName == "" && d.User == "" && d.Port == 0 && d.IdentityFile == "" && d.Desc == "" && d.Group == "" && len(d.Options) == 0
+	return d.HostName == "" && d.User == "" && d.Port == 0 && d.IdentityFile == "" && d.Desc == "" && d.Group == "" && !d.Ungroup && len(d.Options) == 0
 }
 
 // saveServer writes the form's server and closes the form, back to the

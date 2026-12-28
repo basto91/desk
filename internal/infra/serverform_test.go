@@ -72,6 +72,10 @@ func TestServerDiff(t *testing.T) {
 	if d := ServerDiff(ServerArgs{Name: "a"}, ServerArgs{Name: "a", Options: map[string]string{"#@ password": "item"}}); !reflect.DeepEqual(d.Options, map[string]string{"#@ password": "item"}) {
 		t.Errorf("a password alone: %+v", d)
 	}
+	if d := ServerDiff(was, ServerArgs{Name: "web1", HostName: "192.0.2.10", User: "deploy", Port: 22, IdentityFile: "k", Desc: "d",
+		Options: map[string]string{"#@ password": "item"}}); !reflect.DeepEqual(d, ServerArgs{Name: "web1", Ungroup: true}) {
+		t.Errorf("out of its group: %+v", d)
+	}
 }
 
 // TestServerSave: the form's add and edit write the file, the edit only

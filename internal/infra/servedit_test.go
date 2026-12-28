@@ -102,6 +102,27 @@ func TestEditServer(t *testing.T) {
 	}
 }
 
+// TestUngroupServer: ungroup moves the block before the first section;
+// with a group too it is refused, and one in no group already changes nothing.
+func TestUngroupServer(t *testing.T) {
+	org, _ := serversOrg(t, someServers)
+	next := change(t, org, "edit_server", ServerArgs{Name: "db1", Ungroup: true})
+	if !strings.Contains(next, "Host gw\n    HostName 192.0.2.1\n\nHost db1\n    HostName 192.0.2.20\n\n#@ group eu/web\n") ||
+		strings.Contains(next, "#@ group db\nHost db1") {
+		t.Errorf("ungroup:\n%s", next)
+	}
+	if next := change(t, org, "edit_server", ServerArgs{Name: "web1", Ungroup: true, User: "root"}); !strings.Contains(next, "Host web1\n    HostName 192.0.2.10\n    User root\n") ||
+		strings.Index(next, "Host web1") > strings.Index(next, "#@ group eu/web") {
+		t.Errorf("ungroup with a change:\n%s", next)
+	}
+	if _, _, _, err := serverChange(org, "edit_server", ServerArgs{Name: "db1", Ungroup: true, Group: "eu/web"}); err == nil {
+		t.Error("ungroup and a group")
+	}
+	if _, _, _, err := serverChange(org, "edit_server", ServerArgs{Name: "gw", Ungroup: true}); err == nil || !strings.Contains(err.Error(), "nothing changes") {
+		t.Errorf("already in no group: %v", err)
+	}
+}
+
 // TestRemoveServer: its block goes, or only its name from a shared Host line.
 func TestRemoveServer(t *testing.T) {
 	org, _ := serversOrg(t, someServers)

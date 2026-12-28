@@ -105,7 +105,8 @@ that server's own lines; its name can't change there.
 
 <kbd>Enter</kbd> in any field saves it to the
 [servers file](/servers/servers-file/) and goes back to the list, <kbd>Esc</kbd> goes back
-without saving. An emptied field removes its line; an edit changes only what you changed, and a
+without saving. An emptied field removes its line; an emptied Group takes the server out of every
+group, before the file's first `#@ group`. An edit changes only what you changed, and a
 key file adds `IdentitiesOnly yes`. Other keywords, and a password written in the file, stay for
 the file itself. A server from a `hosts-cmd` can't be edited here.
 

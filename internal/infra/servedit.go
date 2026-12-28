@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -35,6 +36,7 @@ type ServerArgs struct {
 	Port         int               `json:"port"`
 	IdentityFile string            `json:"identity_file"`
 	Group        string            `json:"group"`
+	Ungroup      bool              `json:"ungroup"`
 	Desc         string            `json:"desc"`
 	Options      map[string]string `json:"options"`
 	Reason       string            `json:"reason"`
@@ -65,6 +67,13 @@ var serverProps = map[string]any{
 	"reason": map[string]any{"type": "string", "description": "One short sentence for the user: why."},
 }
 
+// editProps are edit_server's arguments: add_server's, and ungroup.
+func editProps() map[string]any {
+	p := maps.Clone(serverProps)
+	p["ungroup"] = map[string]any{"type": "boolean", "description": "Take it out of every group: its block moves before the file's first #@ group line."}
+	return p
+}
+
 var serverToolDefs = []map[string]any{
 	{
 		"name": "servers",
@@ -83,7 +92,7 @@ var serverToolDefs = []map[string]any{
 		"name": "edit_server",
 		"description": "Change a server of the organization's servers file, once the user approves the change: only what you give changes " +
 			"(a keyword given replaces every line of it in the server's block), options with an empty value are removed, group moves it.",
-		"inputSchema": map[string]any{"type": "object", "properties": serverProps, "required": []string{"name", "reason"}},
+		"inputSchema": map[string]any{"type": "object", "properties": editProps(), "required": []string{"name", "reason"}},
 	},
 	{
 		"name":        "remove_server",
@@ -313,11 +322,13 @@ func serverChange(org, tool string, a ServerArgs) (path, old, next string, err e
 			lines = slices.Delete(lines, start, end)
 		}
 		next = strings.Join(lines, "\n")
-	case len(kv) == 0 && a.Group == "":
+	case a.Ungroup && a.Group != "":
+		return "", "", "", errors.New("group or ungroup: give one")
+	case len(kv) == 0 && a.Group == "" && !a.Ungroup:
 		return "", "", "", errors.New("nothing to change: give what changes")
 	default:
 		block := setLines(slices.Clone(lines[start:e]), kv)
-		if a.Group != "" && a.Group != h.group {
+		if a.Ungroup && h.group != "" || a.Group != "" && a.Group != h.group {
 			next = insertBlock(strings.Join(slices.Concat(lines[:start], lines[end:]), "\n"), a.Group, block)
 		} else {
 			next = strings.Join(slices.Concat(lines[:start], block, lines[e:]), "\n")
