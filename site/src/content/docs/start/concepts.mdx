@@ -60,7 +60,7 @@ Claude adds links itself when it opens a PR, and tickets follow their card: movi
 
 ## The infra workspace and the infra Claude
 
-Every organization gets a **Servers** view: its infra workspace. It holds live panes of the organization's servers (from its servers file, `<Org>/.desk/ssh_config`, a plain OpenSSH config) and of **this machine** (the host `local`, a shell here with no SSH, for the cloud and cluster CLIs installed on it), and an **infra Claude** beside them that runs commands in those panes. It asks you before every change: approve, always, edit or deny.
+Every organization gets a **Servers** view: its infra workspace. It holds live panes of the organization's servers (from its servers file, `<Org>/.desk/ssh_config`, a plain OpenSSH config) and of **this machine** (the host `local`, a shell here with no SSH, for the cloud and cluster CLIs installed on it), and an **infra Claude** beside them that runs commands in those panes. It asks you before every change (with [Free rein](/servers/infra-claude/#free-rein), only before those that remove or change something that was there): approve, always, edit or deny.
 
 ## Peers
 

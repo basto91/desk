@@ -117,7 +117,8 @@ why desk is asking. A command that chains others also lists what each part does,
 </figure>
 
 Answers leave nothing in the conversation, like the commands and file edits themselves: each one
-("✓ approved: …", "✓ always allowed (this org): …" or "✗ denied: …", with the command or diff) is
+("✓ approved: …", "✓ always allowed (this org): …", "✗ denied: …", or Haiku's "✓ approved by Haiku: …"
+and "✓ let go by Haiku: …", with the command or diff) is
 kept in the session's report and the audit log instead.
 
 While an approval waits, the tab's dot and the server's dot in the sidebar turn orange, and if
@@ -208,7 +209,8 @@ instructions and the last commands Claude ran in its panes. It takes a few secon
 The approval says what Haiku saw. When Haiku doesn't answer (no login, a plan limit, 45 seconds), you are
 asked. What Claude Code's own permission classifier stops goes to Haiku the same way before it reaches
 you. `deny` patterns always ask you, and `allow` patterns and your **Always** answers run without Haiku.
-What Haiku lets go is in the audit log as `by: haiku`.
+What Haiku lets go is in the audit log as `by: haiku`. With **Let Haiku approve harmless commands** on
+too, a command Haiku sent to you isn't read again; one it couldn't check is, after a minute.
 
 Keys (`send_keys`) go unasked unless Claude marks them `critical`. File changes (`file_write`,
 `file_edit`) and secrets still ask.
@@ -330,7 +332,8 @@ One JSON line each, in `~/.local/state/desk/infra/audit/<Org>/<YYYY-MM-DD>.jsonl
 ```
 
 - `event` is `command`, `approval` or `file` (a file tool's change, an `add_host` or a servers file change, with what
-  it changed and its `verdict`); `by` is `you` or `claude`.
+  it changed and its `verdict`); `by` is `you`, `claude`, or `haiku` (an approval
+  Haiku gave in your place: [after a minute](#haiku-after-a-minute) or under [Free rein](#free-rein)).
 - Commands have `exit`, `dur_ms` and the last 20 lines of `output`, secrets masked.
 - Approvals have a `verdict`: `approved`, `always`, `denied`, or `stopped` (you stopped the turn
   while it waited).

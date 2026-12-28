@@ -15,7 +15,7 @@ To try something without touching your real board, point `XDG_DATA_HOME` and `DE
 
 | Path | What's in it |
 |---|---|
-| `board.json` | The board: columns, cards, their links and session stats, each card's moves between columns, the archive. Saved as you go, atomically (written to `board.json.tmp`, synced to disk, then renamed), so neither a crash nor a power cut leaves half a board. A missing file starts a fresh board. |
+| `board.json` | The board: columns, cards, their links and session stats, each card's [title history](/cards/new-card/#the-title-history) and moves between columns, the archive. Saved as you go, atomically (written to `board.json.tmp`, synced to disk, then renamed), so neither a crash nor a power cut leaves half a board. A missing file starts a fresh board. |
 | `board.json.bak` | An earlier board, at most about an hour older than the last save before it: kept so a spoiled board leaves the one from before. When `board.json` doesn't read, desk opens this one instead. To go back to it by hand, quit desk and copy it over `board.json`. |
 | `board.json.lock` | Held while desk runs, so only one desk at a time works on the board: a second one tells you desk is already running and quits. |
 | `chats/<card>.jsonl` | Each card's conversation, one message per line, and a line for how each tool ended. |
@@ -94,7 +94,7 @@ Your Telegram account's session after **Log in** on [Settings → Telegram](/org
 |---|---|
 | `session.json` | The open tabs and panes, each tab's recent chat and Claude session, and port forwards: what the workspace reopens (a tab whose folder is gone stays closed). |
 | `pins` | Pinned servers, one per line. |
-| `audit/<org>/<date>.jsonl` | The audit log: every command that ran and every approval, who did it (you or Claude), the exit code, time and the output's end. |
+| `audit/<org>/<date>.jsonl` | The audit log: every command that ran and every approval, who did it (you, Claude, or Haiku for an approval it gave in your place), the exit code, time and the output's end. |
 | `recordings/<org>/<time>-<server>.cast` | Recordings of the panes, as asciicasts (`asciinema play <file>`). `record = false` in `desk.toml` turns them off. |
 | `reports/<org>-<time>.md` | Incident reports. |
 | `backups/<org>/<host>/` | A file's old content, kept before the infra Claude's `file_write` or `file_edit` changes it, named by time and path. Kept until you clear them. |
