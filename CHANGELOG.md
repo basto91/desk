@@ -6,6 +6,8 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+## [2026.12.28] - 2026-12-28
+
 ### Added
 
 - **A card's title history.** A session's header shows the work at hand (**Now: …**); click it for a
@@ -18,7 +20,8 @@ day). A release's section here is its notes on GitHub. The format follows
 ### Changed
 
 - Card titles are wide: Haiku names what the whole card is for, not its latest step, and keeps that
-  title until the work moves to something else.
+  title until the work moves to something else. It also reads only what was said since the last time,
+  at about half the tokens.
 - **Free rein asks much less, and only for real changes.** Haiku now reads each infra command that isn't
   plainly a read, and you are asked only when it removes something or changes how the remote side
   behaves. A debug pod to read a log, a temporary file or a filter with the word "delete" in it no longer
@@ -1273,7 +1276,8 @@ can't open. If something breaks on either, please
 
 The first release: `.deb`, AppImage, and the AUR package `desk-kanban`.
 
-[Unreleased]: https://github.com/lfdominguez/desk/compare/2026.12.27...HEAD
+[Unreleased]: https://github.com/lfdominguez/desk/compare/2026.12.28...HEAD
+[2026.12.28]: https://github.com/lfdominguez/desk/compare/2026.12.27...2026.12.28
 [2026.12.27]: https://github.com/lfdominguez/desk/compare/2026.12.08...2026.12.27
 [2026.12.08]: https://github.com/lfdominguez/desk/compare/2026.12.07...2026.12.08
 [2026.12.07]: https://github.com/lfdominguez/desk/compare/2026.12.06.1...2026.12.07
