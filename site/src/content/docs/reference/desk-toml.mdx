@@ -253,7 +253,7 @@ Which of the infra Claude's commands run without asking. Patterns match the whol
 | `allow` | list of strings | | Commands that run without asking. Never applies to compound commands (any with `\|`, `;`, `&`, `<`, `>`, a backquote or `$(`). |
 | `deny` | list of strings | | Commands that always ask, even reads. Beats `allow` and your **always** answers. |
 | `review` | bool | `false` | A command left waiting for you a minute is read by Haiku, and runs if Haiku understands all of it and it edits or removes nothing and changes no service (new files are fine); else it keeps waiting. Ctrl+C alone goes unasked. Settings → Servers has it as **Let Haiku approve harmless commands**. See [Haiku after a minute](/servers/infra-claude/#haiku-after-a-minute). |
-| `free_rein` | bool | `false` | **Dangerous.** The infra Claude's commands and keys run without asking, except those that remove or destroy something, stop or restart a service, reboot, overwrite a file with `>`, touch the firewall, or that Claude marks critical. `deny`, file changes and secrets still ask. Settings → Servers has it as **Free rein**, under a warning. See [Free rein](/servers/infra-claude/#free-rein). |
+| `free_rein` | bool | `false` | **Dangerous.** The infra Claude's commands run without asking, except those Haiku reads as removing something or changing how the remote side behaves (configs, services, workloads, data). Keys ask only when Claude marks them critical. `deny`, file changes and secrets still ask. Settings → Servers has it as **Free rein**, under a warning. See [Free rein](/servers/infra-claude/#free-rein). |
 
 ## [schedule]
 

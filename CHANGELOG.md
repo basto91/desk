@@ -19,6 +19,11 @@ day). A release's section here is its notes on GitHub. The format follows
 
 - Card titles are wide: Haiku names what the whole card is for, not its latest step, and keeps that
   title until the work moves to something else.
+- **Free rein asks much less, and only for real changes.** Haiku now reads each infra command that isn't
+  plainly a read, and you are asked only when it removes something or changes how the remote side
+  behaves. A debug pod to read a log, a temporary file or a filter with the word "delete" in it no longer
+  ask, nor does cleaning up what Claude itself made. Config edits, `kubectl apply` of a workload and
+  service changes always ask now; some went unasked before.
 
 ### Fixed
 

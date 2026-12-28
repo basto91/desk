@@ -187,26 +187,31 @@ option on, keys that are only Ctrl+C go unasked.
 
 :::danger
 With `free_rein = true` under `[approvals]` (Settings → the organization → Servers → **Free
-rein**, off by default, shown inside a warning), the infra Claude stops asking for most changes.
-Use it only for servers you can afford to break: nobody looks at a command before it runs.
+rein**, off by default, shown inside a warning), the infra Claude asks you only before what
+removes something or changes how the remote side behaves. Haiku decides which commands those are,
+and it can be wrong: use it only for servers you can afford to break.
 :::
 
-Its commands and keys run straight away, writes included (installs, edits with `sed -i`, config
-changes, `systemctl reload`, `kubectl apply`…). It still waits for you when:
+A command that plainly only reads runs at once. Haiku, with no tools, reads every other one before it
+runs, whatever Claude labeled it: the command, the server, why Claude wants it, the organization's
+instructions and the last commands Claude ran in its panes. It takes a few seconds. Then the command:
 
-- the command removes, destroys or stops something: `rm`, `shred`, `dd`, `mkfs`, `kill`, package
-  removal, `docker rm`/`down`, `kubectl delete`/`drain`, `helm uninstall`, `terraform destroy` or
-  `apply`, a cloud CLI's `delete`/`terminate`, `git push --force`, `DROP TABLE`, `DELETE FROM`…;
-- it stops or restarts a service, reboots or shuts down, or touches the firewall (`iptables -F`,
-  `nft flush`, `ufw`);
-- it overwrites a file with `>` (appending with `>>` is fine);
-- Claude marks it `critical`: its prompt says the organization runs with free rein and asks it to
-  mark anything destructive or critical that way;
-- `deny` lists it, as always.
+- **runs, without asking**, when everything that was there stays and works as before: logs,
+  queries and other reads however long the pipeline, a debug pod or container to read a log or a
+  volume, a port-forward, temporary files, a backup copy, `terraform plan`, and removing what Claude
+  itself had just made;
+- **waits for you** when it removes or overwrites something that was there, or changes it: a config
+  edit, a service started, stopped or restarted, `kubectl apply` of a workload, a scale or a
+  rollback, a database write, packages of a service, permissions, firewall, cloud resources, a
+  reboot. A script Haiku can't see into waits too, and so does anything it can't tell.
 
-File changes (`file_write`, `file_edit`) and secrets still ask. Claude Code's own permission
-classifier can still stop a command, as without the option. **Let Haiku approve harmless
-commands** keeps working on what does wait.
+The approval says what Haiku saw. When Haiku doesn't answer (no login, a plan limit, 45 seconds), you are
+asked. What Claude Code's own permission classifier stops goes to Haiku the same way before it reaches
+you. `deny` patterns always ask you, and `allow` patterns and your **Always** answers run without Haiku.
+What Haiku lets go is in the audit log as `by: haiku`.
+
+Keys (`send_keys`) go unasked unless Claude marks them `critical`. File changes (`file_write`,
+`file_edit`) and secrets still ask.
 
 ## Files
 

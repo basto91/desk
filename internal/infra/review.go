@@ -26,9 +26,21 @@ const reviewing = "…"
 // reviewCmd asks Haiku about cmd, run from dir under its account (a var tests
 // replace).
 var reviewCmd = func(ctx context.Context, dir, cmd, context string) (claude.Review, error) {
-	c, err := claudeCmd(dir, claude.ReviewArgs(cmd, context)...)
+	out, err := askHaiku(ctx, dir, claude.ReviewArgs(cmd, context))
+	if r, perr := claude.ParseReview(out); perr == nil {
+		return r, nil
+	} else if err == nil {
+		err = perr
+	}
+	return claude.Review{}, err
+}
+
+// askHaiku runs claude with args from dir under its account and gives what it
+// printed.
+func askHaiku(ctx context.Context, dir string, args []string) ([]byte, error) {
+	c, err := claudeCmd(dir, args...)
 	if err != nil {
-		return claude.Review{}, err
+		return nil, err
 	}
 	cc := nowin.CommandContext(ctx, c.Path, c.Args[1:]...) // the same, ended by ctx
 	env := c.Env
@@ -37,13 +49,7 @@ var reviewCmd = func(ctx context.Context, dir, cmd, context string) (claude.Revi
 	}
 	// a command's words need no project's instructions (CLAUDE.md)
 	cc.Dir, cc.Env = dir, append(env, "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1")
-	out, err := cc.Output()
-	if r, perr := claude.ParseReview(out); perr == nil {
-		return r, nil
-	} else if err == nil {
-		err = perr
-	}
-	return claude.Review{}, err
+	return cc.Output()
 }
 
 // reviews says o lets Haiku approve commands left waiting, and Ctrl+C go

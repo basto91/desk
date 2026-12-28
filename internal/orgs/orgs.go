@@ -188,8 +188,8 @@ type Metrics struct {
 // commands only), deny always asks, and beats allow. `*` matches any text.
 // Review lets Haiku approve a command the user left waiting a minute when it
 // reads it as harmless (infra's review.go), and Ctrl+C go unasked. FreeRein
-// asks only before what removes something or is critical (infra's free.go);
-// deny still asks.
+// asks only before what Haiku reads as removing something or changing how the
+// remote side behaves (infra's free.go); deny still asks.
 type Approvals struct {
 	Allow    []string `toml:"allow"`
 	Deny     []string `toml:"deny"`

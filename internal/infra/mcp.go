@@ -1003,7 +1003,13 @@ func (t *Tab) gate(cmd, reason, why string, keys bool, pane int, explain ...step
 		keys && t.orgCfg.reviews() && onlyCtrlC(cmd) {
 		return cmd, "", nil
 	}
-	r := t.approve(&approval{cmd: cmd, reason: reason, why: why, keys: keys, pane: pane, explain: explain, task: taskFrom(t)})
+	a := &approval{cmd: cmd, reason: reason, why: why, keys: keys, pane: pane, explain: explain, task: taskFrom(t)}
+	if !keys && t.orgCfg.freeRein() && t.orgCfg.denies(cmd) == "" {
+		if a.why = t.freeWhy(a); a.why == "" {
+			return cmd, "", nil
+		}
+	}
+	r := t.approve(a)
 	if !r.ok {
 		return "", "", &toolResult{Text: "the user denied this" + r.note + ". Do not retry it; ask them what they want instead.", IsError: true}
 	}
