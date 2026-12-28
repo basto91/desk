@@ -1559,3 +1559,29 @@ func TestApprovalSheetScrolls(t *testing.T) {
 		t.Errorf("a new approval starts at its top: %+v", u.apList.Position)
 	}
 }
+
+// TestNotesWindow: the palette opens the shown org's notes folder, the
+// pane header's Edit notes its server's file, made with a Pinned heading.
+func TestNotesWindow(t *testing.T) {
+	u := wUI(t)
+	var opened []string
+	old := openLocal
+	openLocal = func(p string) error { opened = append(opened, p); return nil }
+	t.Cleanup(func() { openLocal = old })
+	org := filepath.Join(t.TempDir(), "Acme")
+	dir := filepath.Join(org, infraDir)
+	u.st.Tree = []guiNode{{Org: "Globex", Dir: filepath.Join(t.TempDir(), infraDir)}, {Org: "Acme", Dir: dir}}
+	if d := u.notesDir(); d != filepath.Join(org, ".desk", "servers") {
+		t.Errorf("notes dir %s", d)
+	}
+	editPaneNotes(&guiTab{Org: "Acme", Dir: dir}, "web-01")
+	p := filepath.Join(org, ".desk", "servers", "web-01.md")
+	if b, _ := os.ReadFile(p); len(opened) != 1 || opened[0] != p || string(b) != "## Pinned\n" {
+		t.Fatalf("opened %v: %q", opened, b)
+	}
+	write(t, p, "- 2026-01-01 kept\n")
+	editPaneNotes(&guiTab{Org: "Acme", Dir: dir}, "web-01")
+	if b, _ := os.ReadFile(p); string(b) != "- 2026-01-01 kept\n" {
+		t.Errorf("an existing file changed: %q", b)
+	}
+}
