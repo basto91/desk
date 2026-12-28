@@ -61,7 +61,7 @@ type Card struct {
 	ArtNames  map[string]string `json:"artifact_names,omitempty"` // what each of Artifacts is called, by URL
 	Named     bool              `json:"named,omitempty"`          // the user titled it: Haiku leaves the title alone (ui's titles.go)
 	Titles    []Title           `json:"titles,omitempty"`         // its wide titles and the work under each, oldest first (titles.go)
-	TitleSum  string            `json:"title_sum,omitempty"`      // what Haiku last named it from, hashed: the same isn't asked about twice
+	TitleRead int               `json:"title_read,omitempty"`     // how many of its conversation's messages Haiku has named it from: only newer ones are read
 	Pushed    string            `json:"pushed,omitempty"`         // the column its tickets were last moved to match
 	Ticket    bool              `json:"ticket,omitempty"`         // its Claude creates its ticket before any work`
 	Remote    bool              `json:"remote,omitempty"`         // its terminal's Claude runs with Remote Control

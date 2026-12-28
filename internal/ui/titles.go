@@ -2,8 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
-	"hash/fnv"
 	"strings"
 	"time"
 
@@ -14,8 +12,8 @@ import (
 )
 
 // Card titles are Haiku's: asked once a card's session has rested a while
-// after a turn (titleIdle), without an ask per turn, and never twice about the
-// same conversation (Card.TitleSum). The title is wide, what the whole card is
+// after a turn (titleIdle), without an ask per turn, and only with what was
+// said since the last one (Card.TitleRead): the titles stand for the rest. The title is wide, what the whole card is
 // for, and changes only when the work moves elsewhere; the work at hand is a
 // topic under it (kanban's Card.Entitle), and titletree.go shows the history.
 // A title the user writes (Card.Named) stays theirs: topics go on under it.
@@ -23,8 +21,10 @@ import (
 // nameCard is claude.Title; tests replace it.
 var nameCard = claude.Title
 
-// titleMsgs is how many of the latest messages Haiku reads.
-const titleMsgs = 6
+// titleMsgs is how many of the new messages Haiku reads, the latest;
+// askedFirst and askedAgain how much of the request (runes), the first time
+// and once the card has titles that say it.
+const titleMsgs, askedFirst, askedAgain = 6, 2000, 300
 
 // titleTreeMost and topicsMost are how much of a card's history Haiku reads.
 const titleTreeMost, topicsMost = 6, 8
@@ -52,16 +52,15 @@ func (u *ui) titleSoon(id string) {
 // retitle asks Haiku for card id's title and topic off the UI goroutine, one
 // ask per card at a time, and puts them on the card, whose own title stays when
 // the user wrote it. The Desk agent's session has neither.
-// A card at work waits for its next turn's end; a conversation already
-// named from isn't asked about again.
+// A card at work waits for its next turn's end; one with nothing new said
+// isn't asked about.
 func (u *ui) retitle(id string) {
 	c := u.b.Card(id)
 	if c == nil || c.Desk || u.titling[id] || c.Status == kanban.StatusWorking {
 		return
 	}
-	text := u.titleText(c)
-	sum := titleSum(text)
-	if sum == c.TitleSum {
+	text, read := u.titleText(c)
+	if text == "" {
 		return
 	}
 	u.titling[id] = true
@@ -80,7 +79,7 @@ func (u *ui) retitle(id string) {
 			if err != nil || n.Title == "" || c == nil {
 				return // ponytail: a failed ask keeps the title; the next rest asks again
 			}
-			c.TitleSum = sum
+			c.TitleRead = read
 			title := tgfmt.Clip(n.Title, 60)
 			if c.Named {
 				title = c.Title
@@ -101,10 +100,10 @@ func titlesSoFar(c *kanban.Card) string {
 }
 
 // titleText is what Haiku reads to name c, past its titles: its request (its
-// notes, else the first message) and the latest of its conversation, each cut
-// short.
-func (u *ui) titleText(c *kanban.Card) string {
-	var b strings.Builder
+// notes, else the first message) and the latest of what was said since it was
+// last named, each cut short; "" with nothing new. read is the conversation's
+// length by then, the next Card.TitleRead.
+func (u *ui) titleText(c *kanban.Card) (text string, read int) {
 	asked := c.Notes
 	var said []string
 	for _, m := range u.chat(c.ID) {
@@ -115,18 +114,22 @@ func (u *ui) titleText(c *kanban.Card) string {
 			said = append(said, m.Who+": "+tgfmt.Clip(strings.TrimSpace(m.Text), 600))
 		}
 	}
+	read = len(said)
+	from := c.TitleRead
+	if from > read { // another conversation than the one read
+		from = 0
+	}
+	if from == read {
+		return "", read
+	}
+	most := askedFirst
+	if from > 0 {
+		most = askedAgain
+	}
+	var b strings.Builder
 	if asked != "" {
-		b.WriteString("\nWhat was asked:\n" + tgfmt.Clip(asked, 2000) + "\n")
+		b.WriteString("\nWhat was asked:\n" + tgfmt.Clip(asked, most) + "\n")
 	}
-	if len(said) > 0 {
-		b.WriteString("\nLatest of the conversation:\n" + strings.Join(said[max(0, len(said)-titleMsgs):], "\n\n") + "\n")
-	}
-	return b.String()
-}
-
-// titleSum is text hashed, kept as Card.TitleSum.
-func titleSum(text string) string {
-	h := fnv.New64a()
-	h.Write([]byte(text))
-	return fmt.Sprintf("%x", h.Sum64())
+	b.WriteString("\nLatest of the conversation:\n" + strings.Join(said[max(from, read-titleMsgs):], "\n\n") + "\n")
+	return b.String(), read
 }

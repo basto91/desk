@@ -92,15 +92,35 @@ func TestRenameNames(t *testing.T) {
 	}
 }
 
-// TestTitleTextAsks: without notes, what was asked is the first message.
-func TestTitleTextAsks(t *testing.T) {
+// TestTitleTextNew: Haiku reads the request, without notes the first message,
+// and only what was said since it last named the card; nothing new is no
+// text, and a conversation shorter than what it read is another one.
+func TestTitleTextNew(t *testing.T) {
 	h := newHarness(t)
-	c := h.u.b.Add(0, kanban.Card{Title: "x", AdHoc: true})
-	h.u.say(c.ID, "you", "the first request")
-	for range titleMsgs {
-		h.u.say(c.ID, "claude", "later")
+	id := h.u.b.Add(0, kanban.Card{Title: "x", AdHoc: true}).ID
+	c := h.u.b.Card(id)
+	if s, n := h.u.titleText(c); s != "" || n != 0 {
+		t.Fatalf("nothing said: %q %d", s, n)
 	}
-	if s := h.u.titleText(h.u.b.Card(c.ID)); !strings.Contains(s, "What was asked:\nthe first request\n") {
-		t.Fatalf("%q", s)
+	long := strings.Repeat("a", askedAgain) + "tail"
+	h.u.say(id, "you", long)
+	for range titleMsgs {
+		h.u.say(id, "claude", "old")
+	}
+	s, n := h.u.titleText(c)
+	if !strings.Contains(s, "What was asked:\n"+long+"\n") || strings.Count(s, "claude: old") != titleMsgs || n != titleMsgs+1 {
+		t.Fatalf("first: %d %q", n, s)
+	}
+	c.TitleRead = n
+	if s, _ := h.u.titleText(c); s != "" {
+		t.Fatalf("nothing new: %q", s)
+	}
+	h.u.say(id, "you", "new")
+	if s, n := h.u.titleText(c); strings.Contains(s, "old") || strings.Contains(s, "tail") || !strings.Contains(s, "conversation:\nyou: new\n") || n != titleMsgs+2 {
+		t.Fatalf("since: %d %q", n, s)
+	}
+	c.TitleRead = 99
+	if s, _ := h.u.titleText(c); !strings.Contains(s, "claude: old") {
+		t.Fatalf("another conversation: %q", s)
 	}
 }
