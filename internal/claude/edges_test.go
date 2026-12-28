@@ -170,7 +170,7 @@ func TestFileTitle(t *testing.T) {
 
 // TestParseTitle: Haiku's structured title, tidied; nothing is an error.
 func TestParseTitle(t *testing.T) {
-	if got, err := parseTitle([]byte(`{"structured_output":{"title":" \"Fix  the login.\" "}}`)); err != nil || got != "Fix the login" {
+	if got, err := parseTitle([]byte(`{"structured_output":{"title":" \"Fix  the login.\" ","topic":"Clear  the cookie."}}`)); err != nil || got != (Naming{"Fix the login", "Clear the cookie"}) {
 		t.Fatalf("%q %v", got, err)
 	}
 	for _, out := range []string{`{"is_error":true,"result":"limit"}`, `{"structured_output":{"title":" "}}`, `not json`} {
@@ -383,7 +383,7 @@ func TestTitle(t *testing.T) {
 	home, args := t.TempDir(), filepath.Join(t.TempDir(), "args")
 	t.Setenv("FAKE_ARGS", args)
 	t.Setenv("FAKE_OUT", `{"structured_output":{"title":"Fix the login"}}`)
-	if s, err := Title(context.Background(), home, "", t.TempDir(), "Current title: login"); err != nil || s != "Fix the login" {
+	if s, err := Title(context.Background(), home, "", t.TempDir(), "Current title: login"); err != nil || s.Title != "Fix the login" {
 		t.Fatalf("%q %v", s, err)
 	}
 	if a, _ := os.ReadFile(args); !strings.Contains(string(a), "--model haiku") || !strings.Contains(string(a), "Current title: login") {

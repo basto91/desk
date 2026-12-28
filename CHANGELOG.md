@@ -8,9 +8,17 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ### Added
 
+- **A card's title history.** A session's header shows the work at hand (**Now: …**); click it for a
+  tree of the wide titles the card had and the work done under each. The card's editor and the
+  archive's preview show it too, and the search looks in it.
 - **A notice when something waits for you on the servers.** An infra Claude's approval (or a password
   desk needs) showed only over its own tab. Now a card at the top of every desk window says what
   waits and where, until you answer; a click goes to it.
+
+### Changed
+
+- Card titles are wide: Haiku names what the whole card is for, not its latest step, and keeps that
+  title until the work moves to something else.
 
 ### Fixed
 

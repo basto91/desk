@@ -63,7 +63,7 @@ allowed without asking: they do what the card's Claude could already ask for wit
 | Tool | Arguments | What it does |
 |---|---|---|
 | `cards` | `query`, `column` (both optional) | the organization's cards: key, column, status, ticket and title. `query` is fuzzy words over titles, notes and tickets |
-| `card_read` | `key` | one card of the organization in full: column, status and its note, links, notes and its last six messages (yours and its Claude's) |
+| `card_read` | `key` | one card of the organization in full: column, status and its note, links, [title history](/cards/new-card/#the-title-history), notes and its last six messages (yours and its Claude's) |
 | `card_create` | `title`, `notes`, `column`, `ticket` (all but `title` optional) | a new card in the caller's organization and folder, in To do unless `column` says otherwise. With `ticket` (the default) it creates its own ticket when you start it. Its notes end with "(Split off DESK-n.)" |
 | `ticket_create` | `title`, `description` | the card's own ticket, made now in the organization's tracker (as the Ticket switch does), assigned to you and linked to the card. Refused when the card already tracks one: a card has one ticket |
 

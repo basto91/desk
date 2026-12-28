@@ -50,11 +50,35 @@ the smart words below) and the whole text becomes its notes.
 ## The card's title
 
 You don't need Improve for a good title. Once the card's session has rested two minutes after a
-turn, Haiku reads its notes and the latest of the conversation and names it, again later when
-the work has turned into something else: what is being done now, in a few words, in the
-language you wrote in. It never reads the same conversation twice, so a card left alone costs
-nothing more, and a card still working waits until it stops. Change the title yourself in the
-card's editor and it's yours: Haiku leaves it alone from then on.
+turn, Haiku reads the card's notes and the latest of the conversation, and gives it two things in
+the language you wrote in:
+
+- **A wide title**: what the whole card is for, in a few words ("Billing exports to S3"). A long
+  session does many pieces of work, and the title covers them all. It changes only when the work
+  moves to something else.
+- **The work at hand**: the piece it's on now ("Fix the retry in the uploader"). It never becomes the title.
+
+Haiku never reads the same conversation twice, so a card left alone costs nothing more, and a card still
+working waits until it stops. Change the title yourself in the card's editor and it's yours:
+Haiku leaves it alone from then on, and only notes the work under it.
+
+### The title history
+
+Together they make a short tree of what the card has been: each wide title it had, and under it the
+work done for it, newest first, with when each began. The session's header shows the work
+at hand (**Now: …**). Click it to show or hide the tree:
+
+<figure class="cut">
+
+![DESK-7's session header with its title history open: SSO for the admin panel over Ask IT for the IdP metadata, Add the SAML login route and Compare SAML and OIDC, then Admin panel roles over its two](../../../assets/shots/sess-titles-tree.png)
+
+<figcaption>The current title on top, the work at hand in blue under it.</figcaption>
+</figure>
+
+The card's [editor](/cards/editing/) and the [archive](/board/archive/)'s preview show it too, and the
+[search](/board/search/) looks in it, so a card is still found by something it did weeks ago. A card
+gets its first entry the next time Haiku names it; the title it had until then becomes the first
+piece of work.
 
 <figure class="cut">
 

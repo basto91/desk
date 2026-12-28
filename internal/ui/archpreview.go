@@ -79,6 +79,9 @@ func (u *ui) archPreview(gtx layout.Context, e archEntry, act *func()) layout.Di
 	if strings.TrimSpace(c.Notes) != "" {
 		ws = append(ws, caption("NOTES"), func(gtx layout.Context) layout.Dimensions { return u.markdown(gtx, "archNotes"+c.ID, c.Notes) })
 	}
+	if len(c.Titles) > 0 {
+		ws = append(ws, caption("TITLE HISTORY"), func(gtx layout.Context) layout.Dimensions { return u.titleTree(gtx, &c) })
+	}
 	msgs := u.chat(c.ID)
 	if n := len(msgs); n > 0 {
 		from := max(0, n-archPreviewMsgs)

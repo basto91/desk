@@ -43,6 +43,8 @@ type pane struct {
 	teamList  layout.List        // the canvas's handoffs
 	sub       string             // the task the session's pane shows instead of the conversation
 	subList   layout.List
+	titlesOf  string // the card whose title history shows under its session's header (titletree.go)
+	titleList layout.List
 	rail      bool // the session view shows its rail of subagents and shells
 	railList  layout.List
 	histList  layout.List

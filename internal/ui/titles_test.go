@@ -14,10 +14,12 @@ import (
 // messages, and its title lands on the card; one the user wrote stays.
 func TestRetitle(t *testing.T) {
 	h := newHarness(t)
-	defer func(f func(context.Context, string, string, string, string, ...string) (string, error)) { nameCard = f }(nameCard)
+	defer func(f func(context.Context, string, string, string, string, ...string) (claude.Naming, error)) {
+		nameCard = f
+	}(nameCard)
 	asked := make(chan string, 4)
-	reply, fail := "Fix the login redirect", error(nil)
-	nameCard = func(_ context.Context, _, _, _, about string, _ ...string) (string, error) {
+	reply, fail := claude.Naming{Title: "Login", Topic: "Fix the login redirect"}, error(nil)
+	nameCard = func(_ context.Context, _, _, _, about string, _ ...string) (claude.Naming, error) {
 		asked <- about
 		return reply, fail
 	}
@@ -27,8 +29,11 @@ func TestRetitle(t *testing.T) {
 	h.u.say(id, "tool", "ls")
 	h.u.titleSoon(id) // a newer rest replaces this one: one ask
 	h.u.onEvent(id, 0, claude.Event{Kind: claude.KindResult})
-	h.pumped(func() bool { return h.u.b.Card(id).Title == "Fix the login redirect" })
-	if a := <-asked; !strings.Contains(a, "Current title: login") || !strings.Contains(a, "the login loops") || !strings.Contains(a, "you: please look") || strings.Contains(a, "ls") {
+	h.pumped(func() bool { return h.u.b.Card(id).Topic() == "Fix the login redirect" })
+	if c := h.u.b.Card(id); c.Title != "Login" || len(c.Titles) != 1 || len(c.Titles[0].Topics) != 1 {
+		t.Fatalf("title %q, history %+v", c.Title, c.Titles)
+	}
+	if a := <-asked; !strings.Contains(a, "Current title: login") || !strings.Contains(a, "the login loops") || !strings.Contains(a, "you: please look") || strings.Contains(a, "titles so far") || strings.Contains(a, "tool") {
 		t.Fatalf("Haiku read %q", a)
 	}
 	rested := func() {
@@ -44,23 +49,34 @@ func TestRetitle(t *testing.T) {
 	fail = errors.New("limit") // a failed ask keeps the title, and asks at the next rest
 	rested()
 	<-asked
-	if h.u.b.Card(id).Title != "Fix the login redirect" {
+	if h.u.b.Card(id).Title != "Login" {
 		t.Fatalf("after a failure %q", h.u.b.Card(id).Title)
 	}
 	fail = nil
 	if rested(); len(asked) != 1 {
 		t.Fatal("a failed ask should be asked again")
 	}
-	<-asked
+	if a := <-asked; !strings.Contains(a, "titles so far, oldest first, each with its pieces of work:\n- Login\n  - Fix the login redirect\n") {
+		t.Fatalf("Haiku doesn't read the history: %q", a)
+	}
 
 	h.u.say(id, "you", "more")
 	h.u.b.Card(id).Status = kanban.StatusWorking // at work: not now
 	h.u.retitle(id)
 	h.u.b.Card(id).Status = ""
-	h.u.b.Card(id).Named = true // the user's title
+	h.u.b.Card(id).Desk = true
 	h.u.retitle(id)
+	h.u.b.Card(id).Desk = false
 	if h.u.titling[id] || len(asked) != 0 {
-		t.Fatal("a card at work or titled by the user should not be asked about")
+		t.Fatal("a card at work or the Desk agent's should not be asked about")
+	}
+
+	mine := h.u.b.Card(id)
+	mine.Title, mine.Named = "My title", true // the user's: it stays, the work goes on under it
+	reply = claude.Naming{Title: "Sessions", Topic: "Expire old sessions"}
+	rested()
+	if c := h.u.b.Card(id); c.Title != "My title" || len(c.Titles) != 2 || c.Titles[1].Text != "My title" || c.Topic() != "Expire old sessions" {
+		t.Fatalf("the user's title: %q, history %+v", c.Title, c.Titles)
 	}
 }
 
@@ -73,5 +89,18 @@ func TestRenameNames(t *testing.T) {
 	h.u.commit()
 	if c := h.u.b.Card(c.ID); !c.Named || c.Title != "mine" {
 		t.Fatalf("%+v", c)
+	}
+}
+
+// TestTitleTextAsks: without notes, what was asked is the first message.
+func TestTitleTextAsks(t *testing.T) {
+	h := newHarness(t)
+	c := h.u.b.Add(0, kanban.Card{Title: "x", AdHoc: true})
+	h.u.say(c.ID, "you", "the first request")
+	for range titleMsgs {
+		h.u.say(c.ID, "claude", "later")
+	}
+	if s := h.u.titleText(h.u.b.Card(c.ID)); !strings.Contains(s, "What was asked:\nthe first request\n") {
+		t.Fatalf("%q", s)
 	}
 }

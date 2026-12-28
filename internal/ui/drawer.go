@@ -134,7 +134,15 @@ func (u *ui) drawerRows(s *sheet) []sheetRow {
 	for _, cl := range u.b.Columns {
 		cols = append(cols, cl.Title)
 	}
-	rows := []sheetRow{head, title,
+	rows := []sheetRow{head, title}
+	if len(c.Titles) > 0 {
+		rows = append(rows, sheetRow{w: pad(0, 14, func(gtx layout.Context) layout.Dimensions {
+			return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
+				layout.Rigid(k.Caption("Title history")), layout.Rigid(kit.VGap(4)),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.titleTree(gtx, c) }))
+		})})
+	}
+	rows = append(rows,
 		prop("Status", nil, func(gtx layout.Context) layout.Dimensions {
 			return u.choice(gtx, "col", cols, s.col, u.colAccent, func(i int) { s.col = i })
 		}),
@@ -144,7 +152,7 @@ func (u *ui) drawerRows(s *sheet) []sheetRow {
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.placePicker(gtx, s) }))
 		}),
 		prop("Folder", []*widget.Editor{&s.dir}, flat(&s.dir, "inside it (optional)", kit.Mono)),
-	}
+	)
 	if u.sheetAgents(s); len(s.agents) > 0 {
 		rows = append(rows, prop("Agent", nil, func(gtx layout.Context) layout.Dimensions { return u.agentRow(gtx, s) }))
 	}

@@ -217,6 +217,9 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 			if full {
 				top = append(top, layout.Rigid(kit.HGap(10)), layout.Flexed(1, k.LblFill(cardTitle(c), 14, kit.CText, kit.Semi(kit.Sans))))
 			}
+			if len(c.Titles) > 0 {
+				chips = append(chips, u.titleChip(c, &act))
+			}
 			if c.Agent != "" {
 				chips = append(chips, k.Pill("Agent · "+c.Agent, pastels[0], kit.Mix(pastels[0], kit.CPanel, .84)))
 			}
@@ -385,6 +388,9 @@ func (u *ui) chatPane(gtx layout.Context, id string, w int, full bool) layout.Di
 				})
 			}
 			kids = append(kids, layout.Rigid(kit.VGap(6)), layout.Rigid(func(gtx layout.Context) layout.Dimensions { return kit.Wrap(gtx, 6, chips) }))
+			if u.titlesOf == id && len(c.Titles) > 0 {
+				kids = append(kids, layout.Rigid(func(gtx layout.Context) layout.Dimensions { return u.titlePanel(gtx, c) }))
+			}
 			return layout.Flex{Axis: layout.Vertical}.Layout(gtx, kids...)
 		})
 	}

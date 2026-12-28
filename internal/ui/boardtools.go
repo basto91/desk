@@ -67,7 +67,7 @@ func (u *ui) boardList(org, query, column string) string {
 			if l := ticketOf(&c); l != nil {
 				t = " " + l.Ref
 			}
-			if org != "" && c.Org != org || query != "" && !matches(query, c.Title+" "+c.Notes+t) {
+			if org != "" && c.Org != org || query != "" && !matches(query, c.Title+" "+c.TitleTree(len(c.Titles), 1<<20)+c.Notes+t) {
 				continue
 			}
 			who := ""
@@ -112,6 +112,9 @@ func (u *ui) boardRead(org, key string) (string, error) {
 	}
 	for _, l := range c.Links {
 		fmt.Fprintf(&b, "Link: %s %s\n", l.URL, l.State)
+	}
+	if t := c.TitleTree(titleTreeMost, topicsMost); t != "" {
+		b.WriteString("\nIts titles so far, each with the work under it:\n" + t)
 	}
 	if c.Notes != "" {
 		fmt.Fprintf(&b, "\nNotes:\n%s\n", c.Notes)

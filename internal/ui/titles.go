@@ -14,15 +14,20 @@ import (
 )
 
 // Card titles are Haiku's: asked once a card's session has rested a while
-// after a turn (titleIdle), so a card's name follows what its work turned
-// into without an ask per turn, and never twice about the same conversation
-// (Card.TitleSum). A title the user writes (Card.Named) stays theirs.
+// after a turn (titleIdle), without an ask per turn, and never twice about the
+// same conversation (Card.TitleSum). The title is wide, what the whole card is
+// for, and changes only when the work moves elsewhere; the work at hand is a
+// topic under it (kanban's Card.Entitle), and titletree.go shows the history.
+// A title the user writes (Card.Named) stays theirs: topics go on under it.
 
 // nameCard is claude.Title; tests replace it.
 var nameCard = claude.Title
 
 // titleMsgs is how many of the latest messages Haiku reads.
 const titleMsgs = 6
+
+// titleTreeMost and topicsMost are how much of a card's history Haiku reads.
+const titleTreeMost, topicsMost = 6, 8
 
 // titleIdle is how long a card's session rests after a turn before Haiku
 // names it; tests shorten it.
@@ -44,13 +49,14 @@ func (u *ui) titleSoon(id string) {
 	})
 }
 
-// retitle asks Haiku for card id's title off the UI goroutine, one ask per
-// card at a time, and puts it on the card unless the user titled it since.
+// retitle asks Haiku for card id's title and topic off the UI goroutine, one
+// ask per card at a time, and puts them on the card, whose own title stays when
+// the user wrote it. The Desk agent's session has neither.
 // A card at work waits for its next turn's end; a conversation already
 // named from isn't asked about again.
 func (u *ui) retitle(id string) {
 	c := u.b.Card(id)
-	if c == nil || c.Named || u.titling[id] || c.Status == kanban.StatusWorking {
+	if c == nil || c.Desk || u.titling[id] || c.Status == kanban.StatusWorking {
 		return
 	}
 	text := u.titleText(c)
@@ -59,40 +65,58 @@ func (u *ui) retitle(id string) {
 		return
 	}
 	u.titling[id] = true
-	about, org, acct, dir := "Current title: "+c.Title+"\n"+text, c.Org, orgs.Account(u.root, c.Org), u.cardDir(c)
+	about, org, acct, dir := "Current title: "+c.Title+"\n"+titlesSoFar(c)+text, c.Org, orgs.Account(u.root, c.Org), u.cardDir(c)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
 		env, err := u.goEnv(org, "card") // part of the card's work: its sessions' provider
-		t := ""
+		var n claude.Naming
 		if err == nil {
-			t, err = nameCard(ctx, u.home, acct, dir, about, env...)
+			n, err = nameCard(ctx, u.home, acct, dir, about, env...)
 		}
 		u.later(func() {
 			delete(u.titling, id)
 			c := u.b.Card(id)
-			if err != nil || t == "" || c == nil || c.Named {
+			if err != nil || n.Title == "" || c == nil {
 				return // ponytail: a failed ask keeps the title; the next rest asks again
 			}
 			c.TitleSum = sum
-			c.Title = tgfmt.Clip(t, 80)
+			title := tgfmt.Clip(n.Title, 60)
+			if c.Named {
+				title = c.Title
+			}
+			c.Entitle(title, tgfmt.Clip(n.Topic, 80), time.Now())
 			u.save()
 		})
 	}()
 }
 
-// titleText is what Haiku reads to name c, past its current title: its
-// request and the latest of its conversation, each cut short.
+// titlesSoFar is c's history as Haiku reads it, "" none.
+func titlesSoFar(c *kanban.Card) string {
+	t := c.TitleTree(titleTreeMost, topicsMost)
+	if t == "" {
+		return ""
+	}
+	return "\nIts titles so far, oldest first, each with its pieces of work:\n" + t
+}
+
+// titleText is what Haiku reads to name c, past its titles: its request (its
+// notes, else the first message) and the latest of its conversation, each cut
+// short.
 func (u *ui) titleText(c *kanban.Card) string {
 	var b strings.Builder
-	if c.Notes != "" {
-		b.WriteString("\nWhat was asked:\n" + tgfmt.Clip(c.Notes, 2000) + "\n")
-	}
+	asked := c.Notes
 	var said []string
 	for _, m := range u.chat(c.ID) {
 		if m.Who == "you" || m.Who == "claude" {
+			if asked == "" && m.Who == "you" {
+				asked = m.Text
+			}
 			said = append(said, m.Who+": "+tgfmt.Clip(strings.TrimSpace(m.Text), 600))
 		}
+	}
+	if asked != "" {
+		b.WriteString("\nWhat was asked:\n" + tgfmt.Clip(asked, 2000) + "\n")
 	}
 	if len(said) > 0 {
 		b.WriteString("\nLatest of the conversation:\n" + strings.Join(said[max(0, len(said)-titleMsgs):], "\n\n") + "\n")

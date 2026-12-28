@@ -146,6 +146,15 @@ func sessReview(s *shooter) {
 func init() {
 	scenes = append(scenes,
 		scene{"sess-panel", sessPanel},
+		scene{"sess-titles", func(s *shooter) {
+			id := sessID(s, "SSO for the admin panel")
+			s.u.openPanel(id)
+			s.click("pnTitles" + id)
+			chip := s.at("pnTitles" + id)
+			s.move(sessPt(10, 10))
+			s.settle()
+			s.shot("sess-titles", cut{"tree", sessRows(sessPanelX, scaled(image.Pt(0, 41)).Y, chip.Max.Y+scaled(image.Pt(0, 235)).Y), false})
+		}},
 		scene{"sess-review", sessReview},
 		scene{"sess-flow", sessFlow},
 		scene{"sess-question", sessQuestion},

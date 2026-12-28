@@ -196,7 +196,11 @@ func demoBoard() []demoCard {
 			Status: kanban.StatusWaiting, Note: "CI failed on e2e (checkout): let's look", Session: kanban.Session{ID: "demo-e2e", Turns: 3, Tokens: 64000, Cost: 0.71, Context: 38000, Window: 200000, Work: 1800}, Updated: ago(12),
 			Links: []kanban.Link{pr("acme-corp/web", 604, "open · CI failed", links.ToneBad)}}},
 		{col: "Blocked", card: kanban.Card{Title: "SSO for the admin panel", Org: "Initech", Dir: "portal", Labels: []string{"auth"}, Priority: 2,
-			Status: kanban.StatusBlocked, Note: "Waiting on the IdP metadata from IT", Session: kanban.Session{ID: "demo-sso", Turns: 4, Cost: 0.93, Work: 2400}}},
+			Status: kanban.StatusBlocked, Note: "Waiting on the IdP metadata from IT", Session: kanban.Session{ID: "demo-sso", Turns: 4, Cost: 0.93, Work: 2400},
+			Titles: []kanban.Title{
+				{Text: "Admin panel roles", At: ago(4300), Topics: []kanban.Topic{{Text: "Split admin and support roles", At: ago(4300)}, {Text: "Hide billing from support", At: ago(3100)}}},
+				{Text: "SSO for the admin panel", At: ago(1500), Topics: []kanban.Topic{{Text: "Compare SAML and OIDC", At: ago(1500)}, {Text: "Add the SAML login route", At: ago(180)}, {Text: "Ask IT for the IdP metadata", At: ago(35)}}},
+			}}},
 		{col: "Done", card: kanban.Card{Title: "Upgrade Go to 1.26", Org: "Acme", Dir: "api", Labels: []string{"deps"}, Logged: 4320, // already on its ticket
 			Status: kanban.StatusDone, Session: kanban.Session{ID: "demo-go", Turns: 5, Cost: 1.12, Work: 4320},
 			Links: []kanban.Link{pr("acme-corp/api", 597, "merged", links.ToneDone)}}},
@@ -326,8 +330,8 @@ func demoFakes() {
 	explainCmd = func(_ context.Context, _, _, _, cmd string, _ ...string) (string, error) {
 		return "`" + cmd + "` runs the package's tests verbosely, only those whose name matches the pattern.", nil
 	}
-	nameCard = func(context.Context, string, string, string, string, ...string) (string, error) {
-		return "", nil // the seeded titles stay
+	nameCard = func(context.Context, string, string, string, string, ...string) (claude.Naming, error) {
+		return claude.Naming{}, nil // the seeded titles stay
 	}
 	desktopNotify = func(string, string) {}
 }

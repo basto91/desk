@@ -60,6 +60,7 @@ type Card struct {
 	Artifacts []string          `json:"artifacts,omitempty"`      // claude.ai artifacts the session published
 	ArtNames  map[string]string `json:"artifact_names,omitempty"` // what each of Artifacts is called, by URL
 	Named     bool              `json:"named,omitempty"`          // the user titled it: Haiku leaves the title alone (ui's titles.go)
+	Titles    []Title           `json:"titles,omitempty"`         // its wide titles and the work under each, oldest first (titles.go)
 	TitleSum  string            `json:"title_sum,omitempty"`      // what Haiku last named it from, hashed: the same isn't asked about twice
 	Pushed    string            `json:"pushed,omitempty"`         // the column its tickets were last moved to match
 	Ticket    bool              `json:"ticket,omitempty"`         // its Claude creates its ticket before any work`
@@ -406,7 +407,7 @@ func (c Card) Matches(q string) bool {
 	if strings.TrimSpace(q) == "" {
 		return true
 	}
-	hay := c.Key() + "\n" + c.Title + "\n" + c.Notes + "\n" + c.Org + "\n" + c.Last
+	hay := c.Key() + "\n" + c.Title + "\n" + c.Notes + "\n" + c.Org + "\n" + c.Last + "\n" + c.TitleTree(len(c.Titles), 1<<20)
 	for _, l := range c.Labels {
 		hay += "\n#" + l
 	}
