@@ -98,3 +98,35 @@ func TestServerSave(t *testing.T) {
 		t.Error("added twice")
 	}
 }
+
+// TestServerRemove: Remove takes the server's block out; Undo writes the
+// file back as it was, unless it changed since, then it says so.
+func TestServerRemove(t *testing.T) {
+	org, file := serversOrg(t, someServers)
+	before, _ := os.ReadFile(file)
+	r, err := ServerRemove(org, "web1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, _ := os.ReadFile(file)
+	if strings.Contains(string(after), "Host web1") || r.Path != file || r.Old != string(before) || r.Next != string(after) {
+		t.Fatalf("removed: %v\n%s", r.Path, after)
+	}
+	if err := r.Undo(); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(file); string(b) != string(before) {
+		t.Fatalf("undone:\n%s", b)
+	}
+	r, _ = ServerRemove(org, "web1")
+	os.WriteFile(file, []byte(r.Next+"\nHost late\n"), 0o600) // edited meanwhile
+	if err := r.Undo(); err == nil || !strings.Contains(err.Error(), "changed") {
+		t.Fatalf("undo over an edit: %v", err)
+	}
+	if b, _ := os.ReadFile(file); !strings.Contains(string(b), "Host late") {
+		t.Fatal("the edit was lost")
+	}
+	if _, err := ServerRemove(org, "nope"); err == nil {
+		t.Fatal("a server that isn't there")
+	}
+}

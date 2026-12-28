@@ -104,10 +104,27 @@ that server's own lines; its name can't change there.
 </figure>
 
 <kbd>Enter</kbd> in any field saves it to the
-[servers file](/servers/servers-file/) and goes back to the picker, <kbd>Esc</kbd> goes back
+[servers file](/servers/servers-file/) and goes back to the list, <kbd>Esc</kbd> goes back
 without saving. An emptied field removes its line; an edit changes only what you changed, and a
 key file adds `IdentitiesOnly yes`. Other keywords, and a password written in the file, stay for
 the file itself. A server from a `hosts-cmd` can't be edited here.
+
+#### Removing a server
+
+**Remove**, in the Edit form, takes the server's block out of the servers file. It asks first:
+the button turns into **Remove web-01?**, and only a second press removes it (changing a field
+calls it off).
+
+<figure class="cut">
+
+![The Edit form's foot with Remove pressed once: "Remove web-01?", Cancel and Save](../../../assets/shots/srv-form-remove-foot.png)
+
+<figcaption>One more press removes web-01.</figcaption>
+</figure>
+
+The toast that follows has **Undo**, which puts the file back as it was. If the file changed in
+between (you edited it, or a Claude changed it), Undo leaves it alone and says so: put the server
+back by hand. A session already open on the server stays open.
 
 :::tip
 The palette (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd>) lists every organization's

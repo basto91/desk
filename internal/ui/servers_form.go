@@ -2,6 +2,8 @@ package ui
 
 import (
 	"errors"
+	"fmt"
+	"image"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,7 @@ type srvForm struct {
 	was   *infra.ServerArgs
 	ed    [sfCount]widget.Editor
 	err   string
+	armed bool // Remove was pressed once: the next press removes
 	focus *widget.Editor
 	act   func() // a footer button's, run after the frame
 	list  widget.List
@@ -146,10 +149,43 @@ func (u *ui) saveServer() {
 	}
 	u.srvForm = nil
 	u.pickNoFile = "" // the form's change made the file, if it wasn't there
-	if u.infra != nil {
-		u.infra.Reload() // the picker and the sidebar list it, and panes connect with it
-	}
+	u.reloadServers()
 	u.showToast(what, false)
+}
+
+// removeServer is Remove: the first press arms it, the second takes the
+// server out of the servers file and closes the form, with an undo that
+// puts the file back unless it changed since.
+func (u *ui) removeServer() {
+	f := u.srvForm
+	if !f.armed {
+		f.armed = true
+		return
+	}
+	name := f.was.Name
+	r, err := infra.ServerRemove(orgs.Dir(u.root, f.org, ""), name)
+	if err != nil {
+		f.err, f.armed = err.Error(), false
+		return
+	}
+	u.srvForm = nil
+	u.reloadServers()
+	u.showUndo("Removed "+name+" from the servers file", func() {
+		if err := r.Undo(); err != nil {
+			u.showToast(err.Error(), true)
+			return
+		}
+		u.reloadServers()
+		u.showToast("Put "+name+" back in the servers file", false)
+	})
+}
+
+// reloadServers has the workspace read the servers files again: the list
+// and the sidebar show them, and panes connect with them.
+func (u *ui) reloadServers() {
+	if u.infra != nil {
+		u.infra.Reload()
+	}
 }
 
 // serverForm draws the form: the fields, what went wrong, Cancel and Save.
@@ -169,7 +205,7 @@ func (u *ui) serverForm(gtx layout.Context) {
 			case widget.SubmitEvent:
 				f.act = u.saveServer
 			case widget.ChangeEvent:
-				f.err = ""
+				f.err, f.armed = "", false
 			}
 		}
 	}
@@ -223,7 +259,32 @@ func (u *ui) serverForm(gtx layout.Context) {
 		foot := func(gtx layout.Context) layout.Dimensions {
 			return dialogFoot(gtx, func(gtx layout.Context) layout.Dimensions {
 				return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
-					layout.Flexed(1, k.Lbl("Other keywords: the file itself", 12, kit.CText3, kit.Sans)),
+					layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+						if f.armed { // the question takes the room
+							return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)}
+						}
+						return k.Lbl("Other keywords: the file itself", 12, kit.CText3, kit.Sans)(gtx)
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if f.was == nil {
+							return layout.Dimensions{}
+						}
+						label := "Remove"
+						if f.armed {
+							label = "Remove " + f.was.Name + "?"
+						}
+						d, ok := k.KBtn(gtx, "sfRemove", kit.Danger, label, "")
+						if ok {
+							f.act = u.removeServer
+						}
+						return d
+					}),
+					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+						if f.was == nil {
+							return layout.Dimensions{}
+						}
+						return kit.HGap(8)(gtx)
+					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						d, ok := k.KBtn(gtx, "sfCancel", kit.Ghost, "Cancel", "esc")
 						if ok {
@@ -252,5 +313,5 @@ func (f *srvForm) sig() string {
 	if f == nil {
 		return ""
 	}
-	return f.err
+	return fmt.Sprint(f.err, f.armed)
 }

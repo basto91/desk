@@ -395,7 +395,7 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 		}
 		return false
 	}
-	host := u.pickSel < len(rows) && rows[u.pickSel].host.Name != ""
+	host := func() bool { return u.pickSel < len(rows) && rows[u.pickSel].host.Name != "" } // the selection now: a key before may have moved it
 	if !inline || gtx.Focused(&u.pickQ) {
 		filters := append(keys.Filters(nil, "picker.edit", "picker.pin"), key.Filter{Name: key.NameUpArrow}, key.Filter{Name: key.NameDownArrow},
 			key.Filter{Name: key.NamePageUp}, key.Filter{Name: key.NamePageDown},
@@ -411,13 +411,13 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 			}
 			switch {
 			case keys.Is("picker.edit", e):
-				if host {
+				if host() {
 					u.editServer(org, rows[u.pickSel].host.Name)
 					return layout.Dimensions{}
 				}
 				continue
 			case keys.Is("picker.pin", e):
-				if host {
+				if host() {
 					u.pickPin(org, rows[u.pickSel])
 					rows = u.pickRows(org, u.pickQ.Text())
 				}

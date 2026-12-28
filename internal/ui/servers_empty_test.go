@@ -99,3 +99,21 @@ func TestServersEmptyKeysOnlyFocused(t *testing.T) {
 		t.Fatalf("an arrow moved it without the keyboard: %d", h.u.pickSel)
 	}
 }
+
+// TestServersEmptyFormKeys: the form opened from the list in place takes
+// esc back to the list, and the board's keys stay off while it is open.
+func TestServersEmptyFormKeys(t *testing.T) {
+	h := emptyHarness(t, "web-01")
+	h.send(press(key.NameDownArrow, 0), press("E", key.ModShortcut))
+	if h.u.srvForm == nil {
+		t.Fatal("Ctrl+E didn't open web-01")
+	}
+	h.send(press("N", key.ModShortcut)) // board.new
+	if h.u.edit != nil || h.u.srvForm == nil {
+		t.Fatalf("a board key over the form: card %v, form %v", h.u.edit != nil, h.u.srvForm != nil)
+	}
+	h.send(press(key.NameEscape, 0))
+	if h.u.srvForm != nil || h.u.pickInline != "Acme" {
+		t.Fatalf("esc: form open %v, list %q", h.u.srvForm != nil, h.u.pickInline)
+	}
+}

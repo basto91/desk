@@ -14,6 +14,8 @@ day). A release's section here is its notes on GitHub. The format follows
   it, with Import from Ásbrú beside it.
 - **Pins.** Pin a server first in the list (Pin or Ctrl+P), and unpin one its servers file pins,
   for you only.
+- **Remove a server** from its Edit form: a second press confirms, and the toast's Undo puts the
+  servers file back (unless it changed in between).
 
 ## [2026.12.28] - 2026-12-28
 

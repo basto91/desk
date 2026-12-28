@@ -224,6 +224,10 @@ func init() {
 			form := s.modal(520, "sfSave")
 			orgsAway(s)
 			s.shot("srv-form-edit", cut{"dialog", form, false})
+			s.click("sfRemove") // armed: the next press removes
+			foot := around(union(s.at("sfRemove"), s.at("sfSave")), 8)
+			orgsAway(s)
+			s.shot("srv-form-remove", cut{"foot", foot, true})
 			s.click("sfCancel")
 			s.u.pickQ.SetText("cache-01") // the form starts with the name searched for
 			s.settle()

@@ -28,12 +28,12 @@ func (u *ui) keys(gtx layout.Context) {
 		u.zoomKeys(gtx, filters) // a terminal takes every other key, esc and Ctrl+N included: Claude Code uses them
 		return
 	}
-	if strings.HasPrefix(u.view, "srv:") && u.edit == nil && u.unlock == nil && !u.cl.open && u.cfg == nil && u.pick == "" {
+	if strings.HasPrefix(u.view, "srv:") && u.edit == nil && u.unlock == nil && !u.cl.open && u.cfg == nil && u.pick == "" && u.srvForm == nil {
 		u.zoomKeys(gtx, filters) // so do the servers' panes, and the workspace has its own Ctrl+Shift keys
 		return
 	}
 	filters = append(filters, key.Filter{Name: key.NameEscape}) // esc always: it backs out of everything
-	if u.edit == nil && u.unlock == nil && !u.cl.open && u.cfg == nil && u.pick == "" && u.pal == nil {
+	if u.edit == nil && u.unlock == nil && !u.cl.open && u.cfg == nil && u.pick == "" && u.srvForm == nil && u.pal == nil {
 		// the palette also over the message box: no editor uses Ctrl+K; nor
 		// Ctrl+Shift+O, the session in its own window
 		filters = append(filters, keys.Filters(nil, "palette", "session.window", "desk.agent")...)

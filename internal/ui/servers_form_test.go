@@ -155,3 +155,32 @@ func TestServerFormErrors(t *testing.T) {
 		t.Fatalf("a missing server: form %v, toast %q", h.u.srvForm, h.u.toast)
 	}
 }
+
+// TestServerRemove: Remove asks a second press before it takes the server
+// out of the file; the toast's undo puts it back. A change to a field
+// disarms it.
+func TestServerRemove(t *testing.T) {
+	h := pickerHarness(t, 3)
+	h.send(press(key.NameDownArrow, 0), press(key.NameDownArrow, 0), press("E", key.ModShortcut)) // h01
+	if h.u.srvForm == nil {
+		t.Fatal("no form")
+	}
+	h.clickButton("sfRemove")
+	if !h.u.srvForm.armed || !strings.Contains(h.acmeServers(), "Host h01") {
+		t.Fatalf("first press: armed %v\n%s", h.u.srvForm.armed, h.acmeServers())
+	}
+	h.u.srvForm.ed[sfDesc].SetText("x")
+	h.frame()
+	if h.u.srvForm.armed {
+		t.Fatal("a change kept it armed")
+	}
+	h.clickButton("sfRemove")
+	h.clickButton("sfRemove")
+	if h.u.srvForm != nil || strings.Contains(h.acmeServers(), "Host h01") || !strings.Contains(h.u.toast, "Removed h01") {
+		t.Fatalf("second press: form %v, toast %q\n%s", h.u.srvForm != nil, h.u.toast, h.acmeServers())
+	}
+	h.u.runUndo()
+	if !strings.Contains(h.acmeServers(), "Host h01") || !strings.Contains(h.u.toast, "Put h01 back") {
+		t.Fatalf("undo: toast %q\n%s", h.u.toast, h.acmeServers())
+	}
+}

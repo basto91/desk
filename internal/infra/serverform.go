@@ -132,3 +132,33 @@ func ServerSave(org, tool string, a ServerArgs) (string, error) {
 	}
 	return serverDone(tool, a.Name, path), nil
 }
+
+// Removed is the servers file before and after the form's Remove, so it
+// can be undone.
+type Removed struct{ Path, Old, Next string }
+
+// ServerRemove takes server name out of org folder's servers file (the
+// change remove_server makes). The caller reloads the servers.
+func ServerRemove(org, name string) (Removed, error) {
+	path, old, next, err := serverChange(org, "remove_server", ServerArgs{Name: name})
+	if err != nil {
+		return Removed{}, err
+	}
+	if err := writeServers(path, next); err != nil {
+		return Removed{}, err
+	}
+	return Removed{path, old, next}, nil
+}
+
+// Undo writes the file back as it was before the removal, unless it changed
+// since: an edit in between would be lost.
+func (r Removed) Undo() error {
+	data, err := os.ReadFile(r.Path)
+	if err != nil {
+		return err
+	}
+	if string(data) != r.Next {
+		return errors.New("the servers file changed since: put the server back by hand")
+	}
+	return writeServers(r.Path, r.Old)
+}
