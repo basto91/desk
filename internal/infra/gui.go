@@ -37,6 +37,9 @@ type driver struct {
 
 	onStatus  func([]TabStatus) // Desk Control's (remote.go), told on each change
 	statusSig string            // what it was last told
+
+	onWaiting func() // told when what waits on the user changed (waiting.go)
+	waitSig   string // what it was last told of
 }
 
 // start runs m at startup: peers, the last session
@@ -150,6 +153,7 @@ func (d *driver) emit(m *model) {
 	d.last, d.dirty, d.sig = time.Now(), false, sig
 	d.state.Store(d.snapshot(m))
 	d.redraw()
+	d.tellWaiting()
 }
 
 // viewSig is what a snapshot shows that may change with no message of its
@@ -227,6 +231,7 @@ type guiApproval struct {
 	Explain                     []step
 	Org                         string // the tab's org: the sheet shows only over that org's workspace
 	File, Title                 string // a file approval's file (Cmd is its diff) and title
+	key                         *Tab   // the tab that waits
 }
 
 // guiPal is a palette row, with what its preview looks up: a session's tab,
@@ -243,6 +248,7 @@ type guiState struct {
 	Active     int
 	Group      string // dir of the group view, "" when off
 	Approval   *guiApproval
+	Waiting    []Wait // every tab's approvals, oldest tab first (waiting.go)
 	Ask        string // title of the question waiting for the user
 	AskMasked  bool
 	Pal        []guiPal
@@ -304,13 +310,9 @@ func (d *driver) snapshot(m *model) *guiState {
 		s.Tabs = append(s.Tabs, gt)
 	}
 	if t := m.approvalTab(); t != nil {
-		a := t.pending[0]
-		host := ""
-		if p, err := t.pane(a.pane); err == nil {
-			host = p.name
-		}
-		s.Approval = &guiApproval{t.name, host, a.cmd, a.reason, a.why, a.keys, a.secret, a.blocked, a.explain, t.org, a.file, a.title}
+		s.Approval = guiApprovalOf(t, t.pending[0])
 	}
+	s.Waiting = waitingIn(m)
 	if len(m.asks) > 0 {
 		s.Ask, s.AskMasked = m.asks[0].title, m.asks[0].masked
 	}
@@ -321,6 +323,15 @@ func (d *driver) snapshot(m *model) *guiState {
 		}
 	}
 	return s
+}
+
+// guiApprovalOf is t's approval a as the window shows it.
+func guiApprovalOf(t *Tab, a *approval) *guiApproval {
+	host := ""
+	if p, err := t.pane(a.pane); err == nil {
+		host = p.name
+	}
+	return &guiApproval{t.name, host, a.cmd, a.reason, a.why, a.keys, a.secret, a.blocked, a.explain, t.org, a.file, a.title, t}
 }
 
 // tabState is what the tab's dot says: approval, working, your turn or idle.
@@ -507,6 +518,9 @@ func (d *driver) palPick(i int) {
 // whether e was one.
 func (u *ui) shortcut(e key.Event) bool {
 	d, st := u.d, u.st
+	if u.onlyCard != "" && u.tab() == nil && !keys.Is("infra.palette", e) {
+		return false // the card's tab is closed: the active one isn't on screen
+	}
 	switch name := string(e.Name); {
 	case keys.Is("infra.palette", e):
 		u.openPalette()
@@ -656,9 +670,17 @@ func (u *ui) frame(gtx layout.Context, org string) layout.Dimensions {
 // follow makes org's tabs the ones shown: when desk moves to another org,
 // the tab last used there (else its first) becomes active. A switch made
 // from inside (the palette, a peer) is left alone: ActiveOrg tells desk.
+// Beside a card's chat, the card's own tab is kept active.
 func (u *ui) follow(org string) {
 	if t := u.activeTab(); t != nil && t.Org == u.org {
 		u.lastTab[u.org] = t.Key
+	}
+	if u.onlyCard != "" {
+		u.org = org
+		if ts := u.orgTabs(); len(ts) > 0 && (u.tab() == nil || u.st.Group != "") {
+			u.d.activate(ts[0]) // the keys and buttons act on the active tab
+		}
+		return
 	}
 	if org == u.org {
 		return
@@ -702,7 +724,7 @@ func (u *ui) mainColumn(gtx layout.Context) layout.Dimensions {
 		layout.Rigid(u.toolbar),
 		layout.Rigid(vgap(1)),
 		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
-			if u.st.Group != "" && u.groupOrg() == u.org {
+			if u.onlyCard == "" && u.st.Group != "" && u.groupOrg() == u.org {
 				return u.groupView(gtx)
 			}
 			kids := []layout.FlexChild{layout.Flexed(1, u.terminals)}
@@ -714,9 +736,9 @@ func (u *ui) mainColumn(gtx layout.Context) layout.Dimensions {
 	)
 }
 
-// tab is the active tab when it belongs to the org on screen, else nil.
+// tab is the active tab when it's one of those on screen (shows), else nil.
 func (u *ui) tab() *guiTab {
-	if t := u.activeTab(); t != nil && t.Org == u.org {
+	if t := u.activeTab(); t != nil && u.shows(t) {
 		return t
 	}
 	return nil

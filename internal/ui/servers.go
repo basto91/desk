@@ -604,13 +604,13 @@ func (u *ui) serversView(gtx layout.Context) layout.Dimensions {
 		}
 	}
 	if len(back) == 0 {
-		return u.infra.Layout(gtx, org)
+		return u.infraLayout(gtx, org, nil)
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
 		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 			return layout.Inset{Top: 5, Bottom: 5, Left: 10, Right: 10}.Layout(gtx, func(gtx layout.Context) layout.Dimensions { return kit.Wrap(gtx, 6, back) })
 		}),
-		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.infra.Layout(gtx, org) }))
+		layout.Flexed(1, func(gtx layout.Context) layout.Dimensions { return u.infraLayout(gtx, org, nil) }))
 }
 
 // serversSentence is the header for an org's servers: "2 connected · 1 waiting".

@@ -28,16 +28,18 @@ import (
 // ui is the window's own state: what is open, scroll positions, editors.
 // Everything about sessions comes from the driver's snapshot, st.
 type ui struct {
-	inv     func()          // asks desk's window for a frame (from any goroutine)
-	org     string          // the organization Layout shows; its tabs only
-	lastTab map[string]*Tab // the tab last active in each org, to come back to
-	d       *driver
-	st      *guiState
-	sh      *text.Shaper
-	gen     atomic.Uint64 // bumps when there is something new to draw
-	hidden  atomic.Bool   // desk doesn't show the workspace: terminal output asks for no frame (SetShown)
-	treeOf  *guiState     // the snapshot tree was made from (nil: make it again)
-	tree    []Org         // Tree's last answer
+	inv      func()          // asks desk's window for a frame (from any goroutine)
+	org      string          // the organization Layout shows; its tabs only
+	onlyCard string          // beside a card's chat (LayoutCard), only that card's tab shows; "" all of org's
+	left     bool            // the palette picked another session from there (LeftCard)
+	lastTab  map[string]*Tab // the tab last active in each org, to come back to
+	d        *driver
+	st       *guiState
+	sh       *text.Shaper
+	gen      atomic.Uint64 // bumps when there is something new to draw
+	hidden   atomic.Bool   // desk doesn't show the workspace: terminal output asks for no frame (SetShown)
+	treeOf   *guiState     // the snapshot tree was made from (nil: make it again)
+	tree     []Org         // Tree's last answer
 
 	side, claude bool
 	claudeW      unit.Dp

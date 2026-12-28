@@ -6,6 +6,17 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A notice when something waits for you on the servers.** An infra Claude's approval (or a password
+  desk needs) showed only over its own tab. Now a card at the top of every desk window says what
+  waits and where, until you answer; a click goes to it.
+
+### Fixed
+
+- A card's session split with its servers shows only that card's own tab, not every tab of its
+  organization, and coming from another organization's servers no longer lands on the wrong tab.
+
 ## [2026.12.27] - 2026-12-27
 
 ### Added

@@ -255,11 +255,7 @@ func newUI(b *kanban.Board, path string) *ui {
 			}
 		}
 	}
-	title := "desk"
-	if demo {
-		title = "desk demo" // apart from a real desk's window (and its window rules)
-	}
-	opts := []app.Option{app.Title(title), app.Size(unit.Dp(1600), unit.Dp(950)), app.MinSize(unit.Dp(900), unit.Dp(500))}
+	opts := []app.Option{app.Title(mainTitle()), app.Size(unit.Dp(1600), unit.Dp(950)), app.MinSize(unit.Dp(900), unit.Dp(500))}
 	u.reopen = func() { u.w.Option(opts...) }
 	u.reopen() // the window takes them when it opens
 	var used []string
@@ -303,6 +299,7 @@ func (u *ui) startInfra() {
 		u.later(func() { u.investigate(org, host, service, state, output, "", since) })
 	})
 	u.infra.OnStatus(func(ss []infra.TabStatus) { u.later(func() { u.infraStatus(ss) }) })
+	u.infra.OnWaiting(func() { u.later(func() {}) }) // draining wakes every window
 	if sock, err := infra.ServeCards(u.cardTool); err == nil {
 		u.cardSock = sock
 	} else {
@@ -564,7 +561,7 @@ func (u *ui) frame(gtx layout.Context) {
 			gtx.Execute(op.InvalidateCmd{At: gtx.Now.Add(kit.SpinEvery)})
 		}
 	}()
-	u.spin, u.foot = false, 0
+	u.spin, u.foot, u.infraHere = false, 0, false
 	u.keys(gtx)
 	if u.blur {
 		gtx.Execute(key.FocusCmd{})
@@ -599,6 +596,7 @@ func (u *ui) frame(gtx layout.Context) {
 	u.serverForm(gtx)
 	u.paletteDialog(gtx)
 	u.exitDialog(gtx)
+	u.waitingCard(gtx)
 	u.toasts(gtx)
 	u.activity(gtx) // on top, passing the pointer through
 	if f := u.post; f != nil {

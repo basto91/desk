@@ -206,7 +206,24 @@ func (w *Workspace) TogglePin(org, group, host string) {
 // and palette sheets and toasts. It handles the workspace's shortcuts
 // (Ctrl+Shift+K…, ShortcutFilters) itself. UI goroutine.
 func (w *Workspace) Layout(gtx layout.Context, org string) layout.Dimensions {
+	w.u.onlyCard = ""
 	return w.u.frame(gtx, org)
+}
+
+// LayoutCard is Layout with card's own infra session alone (OpenCard's):
+// none of the org's other tabs. UI goroutine.
+func (w *Workspace) LayoutCard(gtx layout.Context, org, card string) layout.Dimensions {
+	w.u.onlyCard = card
+	return w.u.frame(gtx, org)
+}
+
+// LeftCard says, once, that the palette picked another session, server or
+// group over LayoutCard, which doesn't show it: desk goes to Layout. UI
+// goroutine.
+func (w *Workspace) LeftCard() bool {
+	left := w.u.left
+	w.u.left = false
+	return left
 }
 
 // ActiveOrg is the org of the active tab (or the group view), "" none. A

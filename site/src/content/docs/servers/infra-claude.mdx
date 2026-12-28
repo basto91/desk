@@ -123,6 +123,20 @@ kept in the session's report and the audit log instead.
 While an approval waits, the tab's dot and the server's dot in the sidebar turn orange, and if
 you aren't looking at desk you get a desktop notification ("Approval needed").
 
+The approval itself shows only over its own tab. Anywhere else in desk, a notice at the top of the
+window says what waits, over every view and dialog and in a detached session's window too:
+
+<figure class="cut">
+
+![The notice at the top of the window: "Claude wants to run a command", the server it's for, the command, and Open](../../../assets/shots/srv-waiting-card.png)
+
+<figcaption>It stays until you answer. **+2 more** beside **Open** counts the others that wait.</figcaption>
+</figure>
+
+Click it to go to the approval, ready for its keys: a card's opens beside the card's chat, any other in the Servers
+view. A question desk itself waits on (an SSH password, a one-time code, a vault to unlock) shows
+the same way. While a dialog is open the notice only tells; close the dialog to open it.
+
 Keys (`send_keys`) are asked the same way ("Claude wants to press keys"), and so is reading a
 secret ("Claude wants to read a secret": only **Deny** and **Approve** there). A file change
 ("Claude wants to edit a file", "create a file") and a new server ("Claude wants to add a

@@ -136,8 +136,13 @@ func (u *ui) keys(gtx layout.Context) {
 // quiet is when the shortcuts stay off: a dialog is open, an editor has
 // the keyboard, or a card's session fills the window (its keys are for it).
 func (u *ui) quiet(gtx layout.Context) bool {
-	return u.edit != nil || u.unlock != nil || u.cl.open || u.pilotDlg != nil || u.exit != nil || u.cfg != nil || u.pick != "" || u.pal != nil || u.typing(gtx) || strings.HasPrefix(u.view, "sess:") || strings.HasPrefix(u.view, "ws:") || strings.HasPrefix(u.view, "draw:") ||
+	return u.dialogUp() || u.typing(gtx) || strings.HasPrefix(u.view, "sess:") || strings.HasPrefix(u.view, "ws:") || strings.HasPrefix(u.view, "draw:") ||
 		u.float.open && u.asks[u.deskID()] != nil // the floating card's open question takes enter and the digits
+}
+
+// dialogUp says whether a dialog is over the window.
+func (u *ui) dialogUp() bool {
+	return u.edit != nil || u.unlock != nil || u.cl.open || u.pilotDlg != nil || u.exit != nil || u.cfg != nil || u.pick != "" || u.pal != nil || u.srvForm != nil
 }
 
 // typing reports whether one of the window's own editors (not a dialog's:

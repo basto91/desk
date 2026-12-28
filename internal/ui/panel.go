@@ -86,7 +86,7 @@ func (u *ui) sessionSplit(gtx layout.Context, id string) layout.Dimensions {
 	return layout.Flex{}.Layout(gtx,
 		layout.Flexed(.42, func(gtx layout.Context) layout.Dimensions { return u.sessionBody(gtx, id) }),
 		vline,
-		layout.Flexed(.58, func(gtx layout.Context) layout.Dimensions { return u.infra.Layout(gtx, org) }))
+		layout.Flexed(.58, func(gtx layout.Context) layout.Dimensions { return u.infraLayout(gtx, org, u.b.Card(id)) }))
 }
 
 // vline is a 1dp divider down the whole height.

@@ -648,11 +648,15 @@ func (u *ui) toolbar(gtx layout.Context) layout.Dimensions {
 	})
 }
 
-// orgTabs are the indexes of the tabs of the org on screen, in order.
+// shows says whether t is one of the tabs on screen: the org's, or only the
+// card's own beside its chat.
+func (u *ui) shows(t *guiTab) bool { return t.Org == u.org && (u.onlyCard == "" || t.Card == u.onlyCard) }
+
+// orgTabs are the indexes of the tabs on screen (shows), in order.
 func (u *ui) orgTabs() []int {
 	var out []int
-	for i, t := range u.st.Tabs {
-		if t.Org == u.org {
+	for i := range u.st.Tabs {
+		if u.shows(&u.st.Tabs[i]) {
 			out = append(out, i)
 		}
 	}

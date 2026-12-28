@@ -184,6 +184,10 @@ func init() {
 			srvState(s, "web-02", infra.Waiting, 30*time.Second)
 			sheet := dp(553, 122, 1280, 323)
 			s.shot("srv-approval", cut{"sheet", sheet, true})
+			s.u.view = "" // elsewhere, the notice says it waits
+			s.settle()
+			s.shot("srv-waiting", cut{"card", dp(562, waitingTop-8, 1038, waitingTop+80), true})
+			s.click("waitOpen")
 			s.key("Y", 0)
 			srvState(s, "web-02", infra.Waiting, 30*time.Second) // the restart, next
 			s.key("E", 0)

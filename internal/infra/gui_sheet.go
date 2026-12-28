@@ -34,7 +34,7 @@ func (u *ui) sheets(gtx layout.Context) {
 	switch {
 	case st.Ask != "":
 		kind = "ask"
-	case st.Approval != nil && st.Approval.Org == u.org:
+	case u.approvalUp():
 		kind = "approval"
 	case u.pal:
 		kind = "pal"
@@ -885,7 +885,16 @@ func (u *ui) pick(i, n int) {
 		return
 	}
 	u.pal = false
-	u.d.palPick(i - len(u.guiPal()))
+	i -= len(u.guiPal())
+	if i < len(u.st.Pal) && u.onlyCard != "" {
+		switch it := u.st.Pal[i]; it.Kind {
+		case "sessions":
+			u.left = it.Tab >= len(u.st.Tabs) || !u.shows(&u.st.Tabs[it.Tab])
+		case "hosts", "orgs", "groups":
+			u.left = true
+		}
+	}
+	u.d.palPick(i)
 	u.wantTerm = true
 }
 

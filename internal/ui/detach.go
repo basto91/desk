@@ -50,6 +50,7 @@ type pane struct {
 	blur      bool      // drop the key focus on the next frame
 	spin      bool      // this frame drew a spinner: frame asks for the next one at its end
 	foot      int       // px chatPane laid out under the conversation this frame, 0 none: the floating button keeps above it
+	infraHere bool      // this frame drew the infra workspace, whose sheet says what waits there (waiting.go)
 	win       *detached // the detached window this is, nil for the main one
 }
 
@@ -322,7 +323,7 @@ func (u *ui) detachedFrame(gtx layout.Context, d *detached) {
 		}
 		id, _ := u.termCard()
 		d.shownTerm.Store(id)
-		d.drewInfra = false
+		d.drewInfra, u.infraHere = false, false
 		gtx.Constraints.Min = gtx.Constraints.Max
 		if v := u.view; v == "" || v == "sess:"+d.id { // its session; else what its header opened (workspace, drawings, terminal)
 			u.sessionSplit(gtx, d.id)
@@ -334,6 +335,7 @@ func (u *ui) detachedFrame(gtx layout.Context, d *detached) {
 			u.infraWin.Store(nil)
 		}
 		u.sheet(gtx) // the card editor opened here
+		u.waitingCard(gtx)
 		u.toasts(gtx)
 		if f := u.post; f != nil {
 			u.post = nil
