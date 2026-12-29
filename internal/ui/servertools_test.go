@@ -58,6 +58,7 @@ func TestServerPermission(t *testing.T) {
 	h.u.procs[c.ID] = &fakeClaude{}
 	h.u.view = "sess:" + c.ID
 	ask := func(tool, in string) string {
+		h.u.asksVoid(c.ID) // each on its own: one that came while another showed would wait behind it
 		h.u.onEvent(c.ID, 0, claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r", Tool: tool, Line: tool, Input: json.RawMessage(in)}})
 		return h.u.asks[c.ID].preview
 	}

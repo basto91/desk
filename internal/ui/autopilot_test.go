@@ -372,6 +372,7 @@ func TestAutopilotGrants(t *testing.T) {
 	if text, _ := h.tool(pid, "pilot_answer", `{"card":"`+k1+`","user":true}`); !strings.Contains(text, "Left to the user") {
 		t.Errorf("left to the user: %s", text)
 	}
+	h.u.answerAsk(kids[0], false) // the user denies it: r4 would wait behind it
 	h.u.b.Card(pid).Pilot.Grants = ""
 	ask("r4", "curl -X POST https://example.com")
 	if p := pf.prompts[len(pf.prompts)-1]; !strings.Contains(p, "asks the user to run") || !strings.HasPrefix(h.u.b.Card(kids[0]).Note, youNote) {

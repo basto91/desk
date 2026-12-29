@@ -261,7 +261,8 @@ func TestACPCancel(t *testing.T) {
 }
 
 // TestACPAskAnsweredInDesk: an answer the editor gives after desk's own is dropped;
-// an always allows the tool from then on, and one never asked of the editor.
+// one it cancels is still desk's; an always allows the tool from then on, and
+// one never asked of the editor.
 func TestACPAskAnsweredInDesk(t *testing.T) {
 	h := newHarness(t)
 	c := h.u.b.Add(0, kanban.Card{Title: "T", Org: "Acme"})
@@ -286,13 +287,14 @@ func TestACPAskAnsweredInDesk(t *testing.T) {
 	reply(m, map[string]any{"outcome": "selected", "optionId": "allow"})
 	m = ask("r2")
 	reply(m, map[string]any{"outcome": "cancelled"})
+	h.u.answerAsk(c.ID, false) // cancelled in the editor, still desk's to answer: the next waits for it
 	m = ask("r3")
 	reply(m, map[string]any{"outcome": "selected", "optionId": "deny"})
-	h.pumpUntil("the deny", func() bool { return len(f.replies) == 2 })
+	h.pumpUntil("the deny", func() bool { return len(f.replies) == 3 })
 	m = ask("r4")
 	reply(m, map[string]any{"outcome": "selected", "optionId": "always"})
-	h.pumpUntil("the always", func() bool { return len(f.replies) == 3 })
-	if !strings.HasPrefix(f.replies[0], "r1 deny") || !strings.HasPrefix(f.replies[1], "r3 deny") || !strings.HasPrefix(f.replies[2], "r4 allow") {
+	h.pumpUntil("the always", func() bool { return len(f.replies) == 4 })
+	if !strings.HasPrefix(f.replies[0], "r1 deny") || !strings.HasPrefix(f.replies[1], "r2 deny") || !strings.HasPrefix(f.replies[2], "r3 deny") || !strings.HasPrefix(f.replies[3], "r4 allow") {
 		t.Errorf("replies %v", f.replies)
 	}
 	f.on(claude.Event{Kind: claude.KindAsk, Ask: &claude.Request{ID: "r5", Tool: "Bash", Line: "ls", Input: json.RawMessage(`{}`)}})
@@ -306,7 +308,7 @@ func TestACPAskAnsweredInDesk(t *testing.T) {
 	if !strings.HasPrefix(f.replies[len(f.replies)-1], "r5 allow") {
 		t.Errorf("replies %v", f.replies)
 	}
-	if len(f.replies) != 4 { // r2's cancel answered nothing
+	if len(f.replies) != 5 { // each once: r2's cancel answered nothing, desk did
 		t.Errorf("replies %v", f.replies)
 	}
 }

@@ -324,11 +324,9 @@ func (u *ui) deliver(id, text string, quiet bool, images ...string) {
 		return
 	}
 	if a, p := u.asks[id], u.procs[id]; a != nil && p != nil && len(images) > 0 { // an answer can't carry images: it comes as the next message
-		p.Respond(a.r.ID, false, nil, "The user answers in their next message, with images.")
-		delete(u.asks, id)
+		u.asksRefuse(id, p, "The user answers in their next message, with images.")
 	} else if a != nil && p != nil { // typed instead of picking: Claude reads it as the reply
-		p.Respond(a.r.ID, false, nil, "The user answered in their own words instead: "+text)
-		delete(u.asks, id)
+		u.asksRefuse(id, p, "The user answered in their own words instead: "+text)
 		u.say(id, "you", text)
 		c.Status, c.Note, c.Last, c.Updated = kanban.StatusWorking, "", text, time.Now()
 		u.heard(id)
@@ -453,6 +451,9 @@ func (u *ui) deliver(id, text string, quiet bool, images ...string) {
 func (u *ui) onEvent(id string, base float64, e claude.Event) {
 	c := u.b.Card(id)
 	if c == nil {
+		return
+	}
+	if u.queueAsk(id, e) { // Zed, Telegram and the card hear it once it's shown
 		return
 	}
 	u.acpEvent(id, e)
@@ -603,7 +604,7 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 			c.ArtNames[e.Text] = e.Title
 		}
 	case claude.KindResult:
-		delete(u.asks, id) // a request the turn left unanswered is void
+		u.asksVoid(id) // a request the turn left unanswered is void
 		if u.peerOut[id] != "" {
 			defer u.deliver(id, cameIn, true)
 		}
@@ -675,7 +676,7 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 	case claude.KindExit:
 		u.stopTasks(id)
 		delete(u.procs, id)
-		delete(u.asks, id)
+		u.asksVoid(id)
 		if c.Status == kanban.StatusWorking {
 			c.Status, c.Note = kanban.StatusFailed, "Claude exited"
 		}

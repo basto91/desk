@@ -72,7 +72,7 @@ func (u *ui) endSession(id string) bool {
 		p.Close()
 		delete(u.procs, id)
 	}
-	delete(u.asks, id)
+	u.asksVoid(id)
 	if u.panel == id {
 		u.panel = ""
 	}

@@ -128,7 +128,7 @@ func (u *ui) answerAsk(id string, allow bool) {
 		return
 	}
 	if p == nil { // the process is gone: nothing waits for it
-		delete(u.asks, id)
+		u.asksVoid(id)
 		return
 	}
 	input, said := a.r.Input, map[bool]string{true: "Allowed: ", false: "Denied: "}[allow]+a.r.Line
@@ -162,6 +162,7 @@ func (u *ui) answerAsk(id string, allow bool) {
 	u.sayMsg(id, kanban.ChatMsg{Who: "you", Name: answerName, Text: said})
 	c.Status, c.Note, c.Updated = kanban.StatusWorking, "", time.Now()
 	u.moveTo(id, "In progress")
+	u.askNext(id)
 	u.save()
 }
 

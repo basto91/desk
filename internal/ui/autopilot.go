@@ -397,8 +397,10 @@ func (u *ui) pilotAnswer(id, kid string, allow, user bool, msg, grant string) (s
 		u.say(kid, "tool", line)
 	}
 	c.Status, c.Note = kanban.StatusWorking, ""
+	key := c.Key() // before the next request: it can move the card's slot
+	u.askNext(kid)
 	u.save()
-	return "Answered " + c.Key() + ".", nil
+	return "Answered " + key + ".", nil
 }
 
 // pilotAdd is pilot_add: a card for work autopilot id found, in To do

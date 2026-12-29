@@ -62,6 +62,7 @@ func (u *ui) terminal(id string) {
 	if p := u.procs[id]; p != nil {
 		p.Close()
 		delete(u.procs, id)
+		u.asksVoid(id) // the process they wait in is gone
 	}
 	if c.Session.ID == "" {
 		c.Session.ID = claude.NewSessionID()

@@ -127,7 +127,7 @@ func (u *ui) deskForget() {
 	}
 	u.secretEnd("") // its tool call waits on the box
 	delete(u.procs, id)
-	delete(u.asks, id)
+	u.asksVoid(id)
 	delete(u.turnAt, id)
 	c := u.b.Card(id)
 	c.Session, c.Status, c.Note, c.Last = kanban.Session{}, kanban.StatusIdle, "", ""

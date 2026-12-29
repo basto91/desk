@@ -6,6 +6,12 @@ day). A release's section here is its notes on GitHub. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A card no longer hangs for good when Claude asks permission for several tools at once (a
+  subagent's parallel commands, or two subagents): each request now waits its turn in the box
+  instead of replacing the previous one, which was left unanswered.
+
 ## [2026.12.28] - 2026-12-28
 
 ### Added

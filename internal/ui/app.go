@@ -129,6 +129,7 @@ type ui struct {
 	login      *signIn                       // an account signing in again, in its dialog
 	cl         claudeLogin                   // the Claude login check and its dialog (claudelogin.go)
 	asks       map[string]*askState          // Claude's open questions and permission requests, by card
+	askQ       map[string][]claude.Event  // requests waiting behind the shown one, by card (askqueue.go)
 	allowed    map[string]map[string]bool    // per card, the tools allowed until desk quits (the ask's S)
 	rsels      map[string]*richSel           // chat markdown blocks the mouse selects, by block
 	chatSel    *richSel                      // the one with a selection
