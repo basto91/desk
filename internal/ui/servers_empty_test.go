@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -174,4 +175,63 @@ func TestTextOpener(t *testing.T) {
 			t.Errorf("%s: %q", goos, got)
 		}
 	}
+}
+
+// TestServersEmptyUnderPicker: with the picker open over it, the list in
+// place leaves the rows and their keys to the picker (one step per arrow).
+func TestServersEmptyUnderPicker(t *testing.T) {
+	h := emptyHarness(t, "web-01", "web-02", "web-03")
+	now := time.Now()
+	h.u.serversClicked("Acme", now)
+	h.u.serversClicked("Acme", now)
+	h.frame()
+	if h.u.pick != "Acme" || !h.u.pickShown {
+		t.Fatalf("picker %q, shown %v", h.u.pick, h.u.pickShown)
+	}
+	sel := h.u.pickSel
+	h.send(press(key.NameDownArrow, 0))
+	if h.u.pickSel != sel+1 {
+		t.Fatalf("one arrow moved %d → %d", sel, h.u.pickSel)
+	}
+}
+
+// TestServersOpenFileFails: a servers file that can't be made is a bad
+// toast, and nothing opens.
+func TestServersOpenFileFails(t *testing.T) {
+	h := emptyHarness(t)
+	toml := filepath.Join(h.u.root, "Acme", ".desk", "desk.toml")
+	if err := os.WriteFile(toml, []byte("[servers]\nfile = \".desk/desk.toml/ssh_config\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var opened []string
+	old := openText
+	openText = func(p string) { opened = append(opened, p) }
+	t.Cleanup(func() { openText = old })
+	h.u.openServersFile("Acme")
+	if len(opened) != 0 || !h.u.toastBad || !strings.HasPrefix(h.u.toast, "The servers file: ") {
+		t.Fatalf("opened %v, toast %q", opened, h.u.toast)
+	}
+}
+
+// TestOpenText: openText runs the desktop's opener on the file (here a
+// script standing in for it on PATH).
+func TestOpenText(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("notepad")
+	}
+	bin, mark := t.TempDir(), filepath.Join(t.TempDir(), "opened")
+	script := "#!/bin/sh\nfor a; do last=$a; done\necho \"$last\" > " + mark + "\n"
+	for _, n := range []string{"open", "xdg-open"} {
+		if err := os.WriteFile(filepath.Join(bin, n), []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	openText("/tmp/x/ssh_config")
+	for end := time.Now().Add(testwait.Long); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		if b, _ := os.ReadFile(mark); strings.TrimSpace(string(b)) == "/tmp/x/ssh_config" {
+			return
+		}
+	}
+	t.Fatal("not opened")
 }

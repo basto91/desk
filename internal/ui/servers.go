@@ -18,7 +18,6 @@ import (
 	"gioui.org/op"
 	"gioui.org/op/clip"
 	"gioui.org/op/paint"
-	"gioui.org/widget"
 
 	"github.com/lfdominguez/desk/internal/fzf"
 	"github.com/lfdominguez/desk/internal/infra"
@@ -442,13 +441,9 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 			u.pickReveal(rows)
 		}
 	}
-	for {
-		ev, ok := u.pickQ.Update(gtx)
-		if !ok {
+	for { // enter never submits: the filters above take it first
+		if _, ok := u.pickQ.Update(gtx); !ok {
 			break
-		}
-		if _, ok := ev.(widget.SubmitEvent); ok && open() {
-			return layout.Dimensions{}
 		}
 	}
 	if u.pickFocus {

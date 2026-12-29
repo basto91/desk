@@ -1,6 +1,7 @@
 package infra
 
 import (
+	"gioui.org/layout"
 	"github.com/lfdominguez/desk/internal/testwait"
 	"os/exec"
 	"path/filepath"
@@ -59,5 +60,22 @@ func TestGen(t *testing.T) {
 	w.u.redraw()
 	if w.Gen() != g+2 {
 		t.Fatalf("gen %d after %d", w.Gen(), g)
+	}
+}
+
+// TestWorkspaceBeforeState: before the first snapshot TogglePin does
+// nothing, and OnEmpty keeps desk's drawing for Layout.
+func TestWorkspaceBeforeState(t *testing.T) {
+	w := &Workspace{u: newUI(&driver{}, guiLayout{}, func() {})}
+	g := w.Gen()
+	w.TogglePin("Acme", "g", "web1")
+	if w.Gen() != g {
+		t.Error("a redraw for nothing")
+	}
+	called := ""
+	w.OnEmpty(func(_ layout.Context, org string) layout.Dimensions { called = org; return layout.Dimensions{} })
+	w.u.empty(layout.Context{}, "Acme")
+	if called != "Acme" {
+		t.Errorf("OnEmpty: %q", called)
 	}
 }

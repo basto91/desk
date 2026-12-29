@@ -163,3 +163,25 @@ func readFile(t *testing.T, p string) string {
 	b, _ := os.ReadFile(p)
 	return string(b)
 }
+
+// TestServerRemoveFails: a servers file desk can't write keeps the server
+// and says why; an undo with the file gone says so.
+func TestServerRemoveFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	org, file := serversOrg(t, someServers)
+	os.Chmod(file, 0o400)
+	if _, err := ServerRemove(org, "web1"); err == nil || !strings.Contains(readFile(t, file), "Host web1") {
+		t.Fatalf("a read-only file: %v", err)
+	}
+	os.Chmod(file, 0o600)
+	r, err := ServerRemove(org, "web1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	os.Remove(file)
+	if err := r.Undo(); err == nil {
+		t.Fatal("undo with no file")
+	}
+}

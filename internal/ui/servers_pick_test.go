@@ -254,3 +254,14 @@ func TestPickerFixed(t *testing.T) {
 		t.Error("h00 has Edit")
 	}
 }
+
+// TestPickerPinButton: the selected host's Pin button pins it, as Ctrl+P.
+func TestPickerPinButton(t *testing.T) {
+	h := pickerHarness(t, 3)
+	h.send(press(key.NameDownArrow, 0), press(key.NameDownArrow, 0)) // h01
+	h.clickButton("pickPin")
+	rows := h.u.pickRows("Acme", "")
+	if r := rows[1]; !r.pin || r.host.Name != "h01" {
+		t.Fatalf("after Pin: %+v", r)
+	}
+}

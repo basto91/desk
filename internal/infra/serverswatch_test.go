@@ -222,3 +222,21 @@ func TestServersErrRunsNothing(t *testing.T) {
 		t.Errorf("no servers file: %v", err)
 	}
 }
+
+// TestWatchServersMine: desk's own write is its alone while no file it
+// read before went missing (an Include its write dropped).
+func TestWatchServersMine(t *testing.T) {
+	dir := t.TempDir()
+	a, b := filepath.Join(dir, "a"), filepath.Join(dir, "b")
+	os.WriteFile(a, []byte("Host a\n"), 0o600)
+	os.WriteFile(b, []byte("Host b\n"), 0o600)
+	was := map[string]stamp{a: stampOf(a), b: stampOf(b)}
+	os.WriteFile(a, []byte("Host a\nHost c\n"), 0o600)
+	wroteServers(a)
+	if !mine(was, map[string]stamp{a: stampOf(a), b: stampOf(b)}) {
+		t.Error("desk's own write")
+	}
+	if mine(was, map[string]stamp{a: stampOf(a)}) {
+		t.Error("an Include dropped")
+	}
+}
