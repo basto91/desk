@@ -112,7 +112,19 @@ that server's own lines; its name can't change there.
 without saving. An emptied field removes its line; an emptied Group takes the server out of every
 group, before the file's first `#@ group`. An edit changes only what you changed, and a
 key file adds `IdentitiesOnly yes`. Other keywords, and a password written in the file, stay for
-the file itself: **Open file** at the form's foot opens it. A server from a `hosts-cmd` can't be edited here.
+the file itself: **Open file** at the form's foot opens it.
+
+A server the form can't change shows why in place of **Edit**: **from hosts-cmd** for one the
+servers file's [`hosts-cmd`](/servers/servers-file/#hosts-cmd-a-dynamic-inventory) lists (change what that program
+prints), **this machine** for `local`, desk's own shell on this computer. Hover it for more.
+Pin still works on both.
+
+<figure class="cut">
+
+![The local row selected in the list, with Pin and Ctrl+P beside it, then "this machine" in Edit's place](../../../assets/shots/srv-picker-fixed-row.png)
+
+<figcaption>Nothing to edit on this machine.</figcaption>
+</figure>
 
 #### Removing a server
 

@@ -70,6 +70,7 @@ type Host struct {
 	State            State
 	Open             bool // it has a session
 	Pinned           bool
+	Fixed            string // why the server form can't change it (FixedHostsCmd, FixedLocal), "" it can
 }
 
 // New starts the workspace for the organizations under root (desk's
@@ -179,7 +180,7 @@ func (w *Workspace) tree() []Org {
 			o := &out[len(out)-1]
 			g := &o.Groups[len(o.Groups)-1]
 			h := hostOf(u.hostRow(i, n))
-			h.Pinned = u.pinned(n)
+			h.Pinned, h.Fixed = u.pinned(n), n.Fixed
 			g.Hosts = append(g.Hosts, h)
 			if rank[h.State] > rank[o.State] {
 				o.State = h.State

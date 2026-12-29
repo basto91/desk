@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -229,6 +230,11 @@ func init() {
 			orgsAway(s)
 			s.shot("srv-form-remove", cut{"foot", foot, true})
 			s.click("sfCancel")
+			s.u.pickSel = slices.IndexFunc(s.u.pickRows("Globex", ""), func(r pickRow) bool { return r.host.Name == "local" })
+			s.settle() // this machine: why, in Edit's place
+			row = around(union(s.at("pickthis machine/local"), s.at("pickFixed")), 4)
+			orgsAway(s)
+			s.shot("srv-picker-fixed", cut{"row", row, true})
 			s.u.pickQ.SetText("cache-01") // the form starts with the name searched for
 			s.settle()
 			s.click("pick+new")

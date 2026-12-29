@@ -411,7 +411,7 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 			}
 			switch {
 			case keys.Is("picker.edit", e):
-				if host() {
+				if host() && rows[u.pickSel].host.Fixed == "" {
 					u.editServer(org, rows[u.pickSel].host.Name)
 					return layout.Dimensions{}
 				}
@@ -492,6 +492,9 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 				}),
 				layout.Rigid(kit.HGap(6)),
 				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					if r.host.Fixed != "" {
+						return u.pickFixed(gtx, r.host.Fixed)
+					}
 					d, ok := k.KBtn(gtx, "pickEdit", kit.Ghost, "Edit", keys.Cap("picker.edit"))
 					if ok {
 						u.post = func() { u.editServer(org, r.host.Name) }
@@ -527,6 +530,23 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 			gtx.Constraints.Min.Y = 0
 			return kit.ScrollList(gtx, &u.pickList, len(ws), func(gtx layout.Context, i int) layout.Dimensions { return ws[i](gtx) })
 		}))
+}
+
+// fixedWhy is what a server the form can't change tells on hover.
+var fixedWhy = map[string]string{
+	infra.FixedHostsCmd: "Listed by the servers file's hosts-cmd: change what it prints",
+	infra.FixedLocal:    "desk's own: this machine's shell and CLIs, no SSH, nothing to edit",
+}
+
+// pickFixed draws, in Edit's place, why the selected server has none: a
+// muted tag (a button only so it can tell more on hover; a click does
+// nothing).
+func (u *ui) pickFixed(gtx layout.Context, why string) layout.Dimensions {
+	k := u.k
+	d, _ := k.Button(gtx, "pickFixed", color.NRGBA{}, color.NRGBA{}, kit.RCtl, layout.Inset{Top: 7, Bottom: 7, Left: 12, Right: 12},
+		k.Lbl(why, 12, kit.CText3, kit.Sans))
+	k.Tip(gtx, "pickFixed", d, fixedWhy[why], true)
+	return d
 }
 
 // pickPin pins r's server first in the list, or unpins it, and keeps it

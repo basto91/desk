@@ -21,6 +21,8 @@ day). A release's section here is its notes on GitHub. The format follows
   more Reload after a hand edit.
 - **Open the servers file** from the server list (Open file at its top) or the server form's foot,
   in your text editor; one is made when there's none.
+- **No Edit where there's nothing to edit.** A server listed by the servers file's hosts-cmd, and
+  this machine, show why ("from hosts-cmd", "this machine") in place of an Edit that failed.
 - **Out of every group.** Empty a server's Group in its Edit form and it moves out of every group;
   the Claudes' `edit_server` takes `ungroup` for the same.
 

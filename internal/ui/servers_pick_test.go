@@ -3,8 +3,10 @@ package ui
 import (
 	"fmt"
 	"github.com/lfdominguez/desk/internal/testwait"
+	"image"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -212,5 +214,43 @@ func TestPickerPinKey(t *testing.T) {
 	rows = h.u.pickRows("Acme", "")
 	if r := rows[h.u.pickSel]; r.pin || r.host.Name != "h01" || h.u.pickSel != 2 {
 		t.Fatalf("after unpin: sel %d %+v", h.u.pickSel, r)
+	}
+}
+
+// TestPickerFixed: a server the form can't change (a hosts-cmd's, this
+// machine) shows why in place of Edit, and Ctrl+E on it does nothing; Pin
+// still works.
+func TestPickerFixed(t *testing.T) {
+	h := pickerHarness(t, 1)
+	dir := filepath.Join(h.u.root, "Acme", ".desk")
+	os.WriteFile(filepath.Join(dir, "servers-dynamic.conf"), []byte("Host dyn\n"), 0o600)
+	os.WriteFile(filepath.Join(dir, "ssh_config"), []byte("Include servers-dynamic.conf\n#@ group web\nHost h00\n"), 0o600)
+	h.u.infra.Reload()
+	for end := time.Now().Add(testwait.Long); time.Now().Before(end) && len(h.u.pickRows("Acme", "")) != 5; time.Sleep(10 * time.Millisecond) {
+		h.frame()
+	}
+	full := image.Rectangle{Max: h.size}
+	for _, name := range []string{"dyn", "local"} {
+		rows := h.u.pickRows("Acme", "")
+		h.u.pickSel = slices.IndexFunc(rows, func(r pickRow) bool { return r.host.Name == name })
+		h.frame()
+		if f := rows[h.u.pickSel].host.Fixed; f == "" {
+			t.Fatalf("%s: not fixed", name)
+		}
+		if _, ok := h.seek("pickEdit", full, h.frame); ok {
+			t.Errorf("%s: Edit shown", name)
+		}
+		if _, ok := h.seek("pickFixed", full, h.frame); !ok {
+			t.Errorf("%s: no tag", name)
+		}
+		h.send(press("E", key.ModShortcut))
+		if h.u.srvForm != nil {
+			t.Fatalf("%s: Ctrl+E opened the form", name)
+		}
+	}
+	h.u.pickSel = slices.IndexFunc(h.u.pickRows("Acme", ""), func(r pickRow) bool { return r.host.Name == "h00" })
+	h.frame()
+	if _, ok := h.seek("pickEdit", full, h.frame); !ok {
+		t.Error("h00 has Edit")
 	}
 }

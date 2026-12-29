@@ -484,6 +484,24 @@ func unquote(s string) string {
 	return s
 }
 
+// Why a host has no block of its own in the servers file to change: a
+// hosts-cmd's output lists it, or it is this machine (no file at all).
+const (
+	FixedHostsCmd = "from hosts-cmd"
+	FixedLocal    = "this machine"
+)
+
+// fixedOf is h's node.fixed.
+func fixedOf(h serverHost) string {
+	switch {
+	case h.file == "":
+		return FixedLocal
+	case strings.HasPrefix(filepath.Base(h.file), "servers-dynamic"):
+		return FixedHostsCmd
+	}
+	return ""
+}
+
 // serverTree is the sidebar rows of an org with a servers file: groups in
 // the order they first appear, hidden hosts left out.
 func serverTree(org, infra, file string) []node {
@@ -519,7 +537,7 @@ func serverTree(org, infra, file string) []node {
 		out = append(out, node{depth: 1, label: g})
 		for _, h := range by[g] {
 			out = append(out, node{depth: 2, label: h.alias, org: org, group: g, dir: infra, host: h.alias, addr: h.addr,
-				wol: h.wol, nagios: h.nagios, desc: h.desc, tags: h.tags, pin: h.pin})
+				wol: h.wol, nagios: h.nagios, desc: h.desc, tags: h.tags, pin: h.pin, fixed: fixedOf(h)})
 		}
 	}
 	return out

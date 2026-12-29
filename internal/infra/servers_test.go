@@ -304,3 +304,26 @@ func TestLocalOnce(t *testing.T) {
 		t.Errorf("tree: %s", s)
 	}
 }
+
+// TestServerTreeFixed: a host the server form can't change says why: a
+// hosts-cmd's, and this machine unless the file has its own Host local.
+func TestServerTreeFixed(t *testing.T) {
+	org, file := serversOrg(t, "")
+	os.WriteFile(filepath.Join(filepath.Dir(file), "servers-dynamic.conf"), []byte("Host dyn\n"), 0o600)
+	os.WriteFile(file, []byte("Include servers-dynamic.conf\nHost web1\n"), 0o600)
+	fixed := map[string]string{}
+	for _, n := range serverTree("Acme", makeInfra(org), file) {
+		if n.host != "" {
+			fixed[n.host] = n.fixed
+		}
+	}
+	if fixed["web1"] != "" || fixed["dyn"] != FixedHostsCmd || fixed[localHost] != FixedLocal {
+		t.Errorf("fixed %q", fixed)
+	}
+	os.WriteFile(file, []byte("Host local\n    HostName 192.0.2.5\n"), 0o600)
+	for _, n := range serverTree("Acme", makeInfra(org), file) {
+		if n.host == localHost && n.fixed != "" {
+			t.Errorf("the file's own local: %q", n.fixed)
+		}
+	}
+}

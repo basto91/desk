@@ -32,6 +32,7 @@ type node struct {
 	nagios            string // its name in Nagios ("#@ nagios"), "" the alias or address
 	desc, tags        string // "#@ desc", "#@ tags" (comma separated): for search and Claude's host list
 	pin               bool   // "#@ pin": always in the pinned section
+	fixed             string // why the server form can't change it (FixedHostsCmd, FixedLocal), "" it can
 }
 
 // groupKey names a group for the group view: a servers file's groups share
