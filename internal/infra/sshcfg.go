@@ -229,7 +229,9 @@ func applyFixes(path, host string, fixes []legacyFix) error {
 		add = append([]string{"    # old server: algorithms modern OpenSSH disables (added by desk)"}, add...)
 		lines = append(lines[:start+1], append(add, lines[start+1:]...)...)
 	}
-	return os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644)
+	err = os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644)
+	wroteServers(path)
+	return err
 }
 
 // portFwd is a port forward on a server's ssh connection: kind "L" (a local

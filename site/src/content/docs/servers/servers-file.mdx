@@ -23,9 +23,13 @@ the organization's `desk.toml`:
 file = "infra/ssh_config"   # relative to the organization's folder; ~/ works too
 ```
 
-desk reads the file at start. To read it again after you edit it, click **Reload** next to
-Organizations in the sidebar, or pick **reload config** in the
-[palette](/servers/palette/). There is no file watcher.
+desk reads the file at start, and again a few seconds after you save it in an editor (or git,
+or a script, changes it): it looks at the file, and the files it includes inside the
+organization's folder, every 3 seconds, and reads them once a change has held still. A toast
+says "Reloaded Acme's servers file", or what's wrong in it as ssh would say it ("ssh_config line
+12: Bad configuration option: …"). What desk writes itself (the server form, a Claude's approved
+change, an Ásbrú import) shows at once, without the toast. **Reload** next to Organizations in
+the sidebar, or **reload config** in the [palette](/servers/palette/), reads it now.
 
 Every infra tab of an organization works in `<Org>/.desk/infra/`: that's its
 Claude's working directory, where its `runbooks/` and `CLAUDE.md` live. desk makes the folder

@@ -2,7 +2,9 @@ package infra
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -10,6 +12,8 @@ import (
 	"gioui.org/io/event"
 	"gioui.org/io/key"
 	"gioui.org/layout"
+
+	"github.com/lfdominguez/desk/internal/sshconfig"
 )
 
 // Workspace is desk's infrastructure workspace: the shared SSH
@@ -28,6 +32,8 @@ type Workspace struct {
 
 	tasks    []Task // Tasks' last answer, as of hub.taskGen tasksGen (hub's lock)
 	tasksGen int
+
+	unwatch chan struct{} // closed by Close: stops the servers files' watch
 }
 
 // State is a host's (or a folded org's) dot in the sidebar.
@@ -80,7 +86,65 @@ func New(root string, invalidate func()) *Workspace {
 		m.cursor++
 	}
 	u, sock := start(m, invalidate)
-	return &Workspace{u: u, sock: sock, tasksGen: -1}
+	w := &Workspace{u: u, sock: sock, tasksGen: -1, unwatch: make(chan struct{})}
+	tick, stop := serversTicker()
+	unwatch := w.unwatch // read here: Close may nil it before the goroutine starts
+	go func() {
+		defer stop()
+		watchServers(w.watched, tick, unwatch, w.reloadServers)
+	}()
+	return w
+}
+
+// watched is the organizations of the latest snapshot's tree, for the
+// servers files' watch (any goroutine).
+func (w *Workspace) watched() []watchOrg {
+	var out []watchOrg
+	for _, n := range w.u.d.state.Load().Tree {
+		if n.Depth == 0 && isInfraDir(n.Dir) {
+			out = append(out, watchOrg{Name: n.Org, Dir: orgOfInfra(n.Dir)})
+		}
+	}
+	return out
+}
+
+// reloadServers reads the servers again after orgs' files were edited by
+// hand, then tells desk, each org with what's wrong in its file.
+func (w *Workspace) reloadServers(orgs []watchOrg) {
+	d := w.u.d
+	d.act(func(m *model) {
+		m.reloadConfig()
+		if f := d.onServers; f != nil {
+			for _, o := range orgs {
+				go func() { f(o.Name, serversErr(o.Dir)) }() // off the loop: the check reads what the file includes
+			}
+		}
+	})
+}
+
+// serversErr is what's wrong in org folder's servers file, as ssh would
+// say it (a bad keyword, by its line), nil when nothing or it has none. The
+// check runs no Match exec and looks up no name.
+func serversErr(org string) error {
+	f := serversPath(org)
+	if f == "" {
+		return nil
+	}
+	o := sshBase
+	o.File, o.RelativeToFile = f, true
+	o.Exec = func(string) (bool, error) { return false, nil }
+	o.Lookup = func(string) (string, error) { return "", nil }
+	if _, err := sshconfig.Resolve("desk-check", o); err != nil {
+		return errors.New(strings.ReplaceAll(err.Error(), f, filepath.Base(f)))
+	}
+	return nil
+}
+
+// OnServers calls f, on a goroutine of its own, each time an
+// organization's servers file changed on disk by hand and was read again:
+// org is its name, err what's wrong in the file (nil when fine).
+func (w *Workspace) OnServers(f func(org string, err error)) {
+	w.u.d.act(func(m *model) { w.u.d.onServers = f })
 }
 
 // Tree is the organizations, groups and hosts for desk's sidebar, as of the
@@ -314,6 +378,10 @@ func (w *Workspace) SetFocused(on bool) { w.u.d.act(func(m *model) { m.away = !o
 // Close saves the session (each pane's last output too) and stops the
 // terminal share; the terminals end with desk. Any goroutine.
 func (w *Workspace) Close() {
+	if w.unwatch != nil {
+		close(w.unwatch)
+		w.unwatch = nil
+	}
 	saved := make(chan struct{})
 	w.u.d.act(func(m *model) { m.sessionSaved = ""; m.saveSession(); close(saved) })
 	select {

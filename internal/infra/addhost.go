@@ -80,6 +80,7 @@ func (t *Tab) addHost(a addHostArgs) toolResult {
 	if err := os.WriteFile(path, []byte(next), 0o644); err != nil {
 		return fail(err)
 	}
+	wroteServers(path)
 	done := make(chan struct{})
 	dispatch(func(m *model) { m.reloadConfig(); close(done) }) // the sidebar shows it, and connect finds it
 	<-done

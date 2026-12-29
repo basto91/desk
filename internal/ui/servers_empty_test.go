@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -115,5 +116,23 @@ func TestServersEmptyFormKeys(t *testing.T) {
 	h.send(press(key.NameEscape, 0))
 	if h.u.srvForm != nil || h.u.pickInline != "Acme" {
 		t.Fatalf("esc: form open %v, list %q", h.u.srvForm != nil, h.u.pickInline)
+	}
+}
+
+// TestServersReloaded: a servers file edited by hand and read again says
+// so, or what's wrong in it; the list's no-file note follows the file.
+func TestServersReloaded(t *testing.T) {
+	h := emptyHarness(t)
+	if h.u.pickNoFile == "" {
+		t.Fatal("Acme has no servers file yet")
+	}
+	os.WriteFile(filepath.Join(h.u.root, "Acme", ".desk", "ssh_config"), []byte("Host web1\n"), 0o644)
+	h.u.serversReloaded("Acme", nil)
+	if h.u.toast != "Reloaded Acme's servers file" || h.u.toastBad || h.u.pickNoFile != "" {
+		t.Fatalf("toast %q bad %v, no file %q", h.u.toast, h.u.toastBad, h.u.pickNoFile)
+	}
+	h.u.serversReloaded("Globex", errors.New("ssh_config line 4: Bad configuration option: bogus"))
+	if h.u.toast != "Globex's servers file: ssh_config line 4: Bad configuration option: bogus" || !h.u.toastBad {
+		t.Fatalf("toast %q bad %v", h.u.toast, h.u.toastBad)
 	}
 }

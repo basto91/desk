@@ -40,6 +40,8 @@ type driver struct {
 
 	onWaiting func() // told when what waits on the user changed (waiting.go)
 	waitSig   string // what it was last told of
+
+	onServers func(org string, err error) // desk's, told when a servers file edited by hand was read again (serverswatch.go)
 }
 
 // start runs m at startup: peers, the last session

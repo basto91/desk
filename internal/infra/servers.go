@@ -154,13 +154,18 @@ type serverParse struct {
 	hosts   []serverHost
 	seen    map[string]bool
 	errs    []error
+	files   []string // every file read, the servers file first
+}
+
+func newServerParse(org string, run bool) *serverParse {
+	return &serverParse{org: org, run: run, file: map[string]string{}, groups: map[string]map[string]string{}, seen: map[string]bool{}}
 }
 
 // parseServers reads an org's servers file and the Includes inside the org
 // folder. With run, hosts-cmd lines run first. The error is what went wrong
 // (a missing include, a failed hosts-cmd); the hosts are still good.
 func parseServers(file, org string, run bool) ([]serverHost, error) {
-	p := &serverParse{org: org, run: run, file: map[string]string{}, groups: map[string]map[string]string{}, seen: map[string]bool{}}
+	p := newServerParse(org, run)
 	p.read(file, "", 0)
 	for i := range p.hosts {
 		p.resolve(i)
@@ -188,6 +193,7 @@ func (p *serverParse) read(path, group string, depth int) {
 		p.errs = append(p.errs, err)
 		return
 	}
+	p.files = append(p.files, path)
 	var cur []int // the current Host block's hosts; nil outside one
 	for _, raw := range strings.Split(string(data), "\n") {
 		line := strings.TrimSpace(raw)

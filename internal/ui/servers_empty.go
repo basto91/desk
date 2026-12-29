@@ -25,10 +25,7 @@ func (u *ui) serversEmpty(gtx layout.Context, org string) layout.Dimensions {
 		u.pickInline = org
 		u.pickQ.SetText("")
 		u.pickSel, u.pickLast, u.pickFocus = 0, "", true
-		u.pickNoFile = ""
-		if f := infra.ServersFile(orgs.Dir(u.root, org, "")); !exists(f) {
-			u.pickNoFile = strings.Replace(f, u.home, "~", 1)
-		}
+		u.pickNoFile = u.serversNoFile(org)
 	}
 	u.pickShown = true
 	if u.pick != "" { // the picker over it shows the same rows, and takes their keys
@@ -71,4 +68,27 @@ func (u *ui) serversEmpty(gtx layout.Context, org string) layout.Dimensions {
 func exists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
+}
+
+// serversNoFile is where org's servers file goes while it has none, "" once
+// it has one.
+func (u *ui) serversNoFile(org string) string {
+	if f := infra.ServersFile(orgs.Dir(u.root, org, "")); !exists(f) {
+		return strings.Replace(f, u.home, "~", 1)
+	}
+	return ""
+}
+
+// serversReloaded is infra's word that org's servers file changed on disk
+// by hand and was read again (OnServers): a toast, what's wrong in it when
+// anything, and the list's no-file note anew.
+func (u *ui) serversReloaded(org string, err error) {
+	if u.pickInline == org {
+		u.pickNoFile = u.serversNoFile(org)
+	}
+	if err != nil {
+		u.showToast(org+"'s servers file: "+err.Error(), true)
+		return
+	}
+	u.showToast("Reloaded "+org+"'s servers file", false)
 }

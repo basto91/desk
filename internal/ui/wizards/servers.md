@@ -14,5 +14,5 @@ An organization's servers for the infra workspace: this machine, an existing SSH
 
 3. Optional: what every infra Claude of the organization should know (free answer: how its servers are run, what never to touch). `config_set(org, "servers.instructions", "…")`.
 
-4. Check: `setup_status` shows the file and its hosts (after Reload when they edited it by hand: Reload next to Organizations in the sidebar).
+4. Check: `setup_status` shows the file and its hosts (a hand edit is read again a few seconds after it is saved; Reload next to Organizations in the sidebar reads it now).
    Docs: servers/overview

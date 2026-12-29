@@ -304,6 +304,7 @@ func (u *ui) startInfra() {
 	u.infra.OnStatus(func(ss []infra.TabStatus) { u.later(func() { u.infraStatus(ss) }) })
 	u.infra.OnWaiting(func() { u.later(func() {}) }) // draining wakes every window
 	u.infra.OnEmpty(u.serversEmpty)
+	u.infra.OnServers(func(org string, err error) { u.later(func() { u.serversReloaded(org, err) }) })
 	if sock, err := infra.ServeCards(u.cardTool); err == nil {
 		u.cardSock = sock
 	} else {

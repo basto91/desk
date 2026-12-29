@@ -386,7 +386,9 @@ func writeServers(path, text string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(path, []byte(text), 0o600)
+	err := os.WriteFile(path, []byte(text), 0o600)
+	wroteServers(path)
+	return err
 }
 
 func serverDone(tool, name, path string) string {
