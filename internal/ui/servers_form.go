@@ -263,7 +263,16 @@ func (u *ui) serverForm(gtx layout.Context) {
 						if f.armed { // the question takes the room
 							return layout.Dimensions{Size: image.Pt(gtx.Constraints.Min.X, 0)}
 						}
-						return k.Lbl("Other keywords: the file itself", 12, kit.CText3, kit.Sans)(gtx)
+						return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+							layout.Rigid(k.Lbl("Other keywords:", 12, kit.CText3, kit.Sans)),
+							layout.Rigid(kit.HGap(4)),
+							layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+								d, ok := k.KBtn(gtx, "sfOpen", kit.Ghost, "Open file", "")
+								if ok {
+									f.act = func() { u.openServersFile(f.org) }
+								}
+								return d
+							}))
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						if f.was == nil {

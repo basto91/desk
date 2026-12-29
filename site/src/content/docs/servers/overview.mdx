@@ -44,7 +44,7 @@ search has the keyboard as it opens, so you can type a server's name and press <
 
 <figure class="cut">
 
-![The list in place: "Globex · servers", a search field "Find a server: name, group, address", Globex Claude, then web-01 and web-02 under web, db-01 and db-02 under db, each with its address, local under this machine, and New server last](../../../assets/shots/srv-empty-list.png)
+![The list in place: "Globex · servers" with Open file on the right, a search field "Find a server: name, group, address", Globex Claude, then web-01 and web-02 under web, db-01 and db-02 under db, each with its address, local under this machine, and New server last](../../../assets/shots/srv-empty-list.png)
 
 <figcaption>Globex's servers, nothing open yet: the first server is one Enter away.</figcaption>
 </figure>
@@ -52,11 +52,15 @@ search has the keyboard as it opens, so you can type a server's name and press <
 An organization with no servers file says so above the list, and where **New server** makes it,
 with **Import from Ásbrú**, which opens its settings on [Servers](/servers/asbru/).
 
+**Open file**, at the top of the list, opens the [servers file](/servers/servers-file/) in your
+text editor (on macOS the default one for text, on Windows Notepad), making an empty one first
+when there's none. Save it there and desk reads it again a few seconds later.
+
 Once sessions are open, **double-click Servers** for the same list as a picker over them.
 
 <figure class="cut">
 
-![The picker: "Globex · servers", a search field "Find a server: name, group, address", Globex Claude, then web-01 and web-02 under web, db-01 and db-02 under db, each with its address, local under this machine, and New server last](../../../assets/shots/srv-picker-box.png)
+![The picker: "Globex · servers" with Open file on the right, a search field "Find a server: name, group, address", Globex Claude, then web-01 and web-02 under web, db-01 and db-02 under db, each with its address, local under this machine, and New server last](../../../assets/shots/srv-picker-box.png)
 
 <figcaption>Type to filter by name, group or address. Enter opens the selected match, the first one at the start.</figcaption>
 </figure>
@@ -81,7 +85,7 @@ name in the search first and the form starts with it.
 
 <figure class="cut">
 
-![The New server form for Globex: Name cache-01, Group cache, Address 192.0.2.31, Port, User deploy, Key file, Description "Redis for the web servers" and Password, with Cancel and Save](../../../assets/shots/srv-form-new-dialog.png)
+![The New server form for Globex: Name cache-01, Group cache, Address 192.0.2.31, Port, User deploy, Key file, Description "Redis for the web servers" and Password; at its foot Other keywords: Open file, Cancel and Save](../../../assets/shots/srv-form-new-dialog.png)
 
 <figcaption>A new server, named from the search.</figcaption>
 </figure>
@@ -108,7 +112,7 @@ that server's own lines; its name can't change there.
 without saving. An emptied field removes its line; an emptied Group takes the server out of every
 group, before the file's first `#@ group`. An edit changes only what you changed, and a
 key file adds `IdentitiesOnly yes`. Other keywords, and a password written in the file, stay for
-the file itself. A server from a `hosts-cmd` can't be edited here.
+the file itself: **Open file** at the form's foot opens it. A server from a `hosts-cmd` can't be edited here.
 
 #### Removing a server
 

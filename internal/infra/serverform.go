@@ -137,6 +137,22 @@ func ServerSave(org, tool string, a ServerArgs) (string, error) {
 	return serverDone(tool, a.Name, path), nil
 }
 
+// serversHead is a servers file desk makes for the user to edit by hand.
+const serversHead = `# desk's servers for this organization: an OpenSSH config (Host blocks, as
+# in ~/.ssh/config), plus desk's own "#@" lines (#@ group web, #@ desc …).
+# desk reads it again a few seconds after you save it.
+`
+
+// ServersOpen is org folder's servers file for the user to open, made
+// first (serversHead) when there is none.
+func ServersOpen(org string) (string, error) {
+	path := serversTarget(org)
+	if fileExists(path) {
+		return path, nil
+	}
+	return path, writeServers(path, serversHead)
+}
+
 // Removed is the servers file before and after the form's Remove, so it
 // can be undone.
 type Removed struct{ Path, Old, Next string }

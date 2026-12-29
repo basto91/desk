@@ -501,7 +501,22 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 		})
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx,
-		layout.Rigid(k.Lbl(org+" · servers", 15, kit.CText, kit.Semi(kit.Sans))),
+		layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+			gtx.Constraints.Min.X = gtx.Constraints.Max.X
+			return layout.Flex{Alignment: layout.Middle}.Layout(gtx,
+				layout.Flexed(1, func(gtx layout.Context) layout.Dimensions {
+					d := k.Lbl(org+" · servers", 15, kit.CText, kit.Semi(kit.Sans))(gtx)
+					d.Size.X = gtx.Constraints.Max.X // the button to the right
+					return d
+				}),
+				layout.Rigid(func(gtx layout.Context) layout.Dimensions {
+					d, ok := k.KBtn(gtx, "pickOpen", kit.Ghost, "Open file", "")
+					if ok {
+						u.post = func() { u.openServersFile(org) }
+					}
+					return d
+				}))
+		}),
 		layout.Rigid(kit.VGap(10)),
 		layout.Rigid(kit.Boxed(kit.CPanelCard, kit.CRim, kit.RCtl, layout.Inset{Top: 8, Bottom: 8, Left: 10, Right: 10}, func(gtx layout.Context) layout.Dimensions {
 			gtx.Constraints.Min.X = gtx.Constraints.Max.X

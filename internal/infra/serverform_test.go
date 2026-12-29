@@ -134,3 +134,32 @@ func TestServerRemove(t *testing.T) {
 		t.Fatal("a server that isn't there")
 	}
 }
+
+// TestServersOpen: a servers file there is given as it is; none is made
+// first (0600, a comment saying what it is), as desk's own write.
+func TestServersOpen(t *testing.T) {
+	org, file := serversOrg(t, someServers)
+	if p, err := ServersOpen(org); err != nil || p != file || readFile(t, file) != someServers {
+		t.Fatalf("there: %q %v", p, err)
+	}
+	org, file = serversOrg(t, "")
+	p, err := ServersOpen(org)
+	if err != nil || p != file || !strings.HasPrefix(readFile(t, file), "# ") {
+		t.Fatalf("made: %q %v %q", p, err, readFile(t, file))
+	}
+	if fi, _ := os.Stat(file); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode %v", fi.Mode())
+	}
+	ownWrites.Lock()
+	s := ownWrites.m[file]
+	ownWrites.Unlock()
+	if s != stampOf(file) {
+		t.Error("not noted as desk's own write")
+	}
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, _ := os.ReadFile(p)
+	return string(b)
+}

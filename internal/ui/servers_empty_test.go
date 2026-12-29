@@ -136,3 +136,42 @@ func TestServersReloaded(t *testing.T) {
 		t.Fatalf("toast %q bad %v", h.u.toast, h.u.toastBad)
 	}
 }
+
+// TestServersOpenFile: Open file in the list opens the servers file in a
+// text editor, made first when there's none (the no-file note goes); the
+// form's Open file does the same and stays.
+func TestServersOpenFile(t *testing.T) {
+	h := emptyHarness(t)
+	var opened []string
+	old := openText
+	openText = func(p string) { opened = append(opened, p) }
+	t.Cleanup(func() { openText = old })
+	file := filepath.Join(h.u.root, "Acme", ".desk", "ssh_config")
+	h.clickButton("pickOpen")
+	if len(opened) != 1 || opened[0] != file || h.u.pickNoFile != "" {
+		t.Fatalf("opened %v, no file %q", opened, h.u.pickNoFile)
+	}
+	if _, err := os.Stat(file); err != nil {
+		t.Fatal(err)
+	}
+	h.u.pickQ.SetText("web9")
+	h.frame()
+	h.send(press(key.NameReturn, 0)) // New server
+	if h.u.srvForm == nil {
+		t.Fatal("no form")
+	}
+	h.clickButton("sfOpen")
+	if len(opened) != 2 || h.u.srvForm == nil {
+		t.Fatalf("form: opened %v, form %v", opened, h.u.srvForm)
+	}
+}
+
+// TestTextOpener: each desktop's way to open a text file without an
+// extension.
+func TestTextOpener(t *testing.T) {
+	for goos, want := range map[string]string{"darwin": "open -t", "windows": "notepad", "linux": "xdg-open"} {
+		if got := strings.Join(textOpener(goos), " "); got != want {
+			t.Errorf("%s: %q", goos, got)
+		}
+	}
+}
