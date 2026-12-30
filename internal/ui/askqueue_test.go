@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -105,5 +107,25 @@ func TestAskQueueAllowedPasses(t *testing.T) {
 	ask("r2", "Bash", "Bash ls")
 	if !slices.Equal(fake.replies, []string{"r2 allow {}"}) || h.u.asks[id].r.ID != "r1" || h.u.askQ[id] != nil {
 		t.Fatalf("replies %q, shown %+v, queued %v", fake.replies, h.u.asks[id], h.u.askQ[id])
+	}
+}
+
+// brokenClaude is a session whose pipe is gone: every answer fails.
+type brokenClaude struct{ fakeClaude }
+
+func (*brokenClaude) Respond(string, bool, json.RawMessage, string) error {
+	return errors.New("broken pipe")
+}
+
+// TestAskAllowedFails: an allowed tool's answer that can't be sent shows
+// as an error, never as allowed.
+func TestAskAllowedFails(t *testing.T) {
+	h, id, _, ask := askCard(t)
+	h.u.procs[id] = &brokenClaude{}
+	h.u.allowed[id] = map[string]bool{"Bash": true}
+	ask("r1", "Bash", "Bash ls")
+	ms := h.u.chat(id)
+	if last := ms[len(ms)-1]; last.Who != "error" || !strings.Contains(last.Text, "Couldn't allow Bash ls: broken pipe") {
+		t.Fatalf("last %+v", last)
 	}
 }

@@ -536,7 +536,10 @@ func (u *ui) onEvent(id string, base float64, e claude.Event) {
 			e.Ask.Line = line
 		}
 		if p := u.procs[id]; p != nil && len(e.Ask.Questions) == 0 && u.allowed[id][e.Ask.Tool] { // allowed until desk quits
-			p.Respond(e.Ask.ID, true, e.Ask.Input, "")
+			if err := p.Respond(e.Ask.ID, true, e.Ask.Input, ""); err != nil { // its pipe is gone: the exit that follows drops the rest
+				u.say(id, "error", "Couldn't allow "+e.Ask.Line+": "+err.Error())
+				break
+			}
 			u.say(id, "tool", "allowed "+e.Ask.Line)
 			break
 		}
