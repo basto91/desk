@@ -57,7 +57,9 @@ func wroteServers(path string) {
 
 // serversFiles is what org folder's servers come from: its servers file
 // (where it goes, while there is none) and the Includes it reads inside the
-// org folder. Not a hosts-cmd's output, which reading the file rewrites.
+// org folder. Not a hosts-cmd's output (dynamicFile's names in the org's
+// .desk), which reading the file rewrites; the servers file itself always,
+// whatever its name.
 func serversFiles(org string) []string {
 	f := serversTarget(org)
 	if !fileExists(f) {
@@ -67,11 +69,18 @@ func serversFiles(org string) []string {
 	p.read(f, "", 0)
 	var out []string
 	for _, r := range p.files {
-		if !strings.HasPrefix(filepath.Base(r), "servers-dynamic") {
+		if r == f || !isDynamic(org, r) {
 			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// isDynamic is whether path is one of org's hosts-cmd outputs (dynamicFile).
+func isDynamic(org, path string) bool {
+	base := filepath.Base(path)
+	return filepath.Dir(path) == filepath.Dir(dynamicFile(org, "")) &&
+		strings.HasPrefix(base, "servers-dynamic") && strings.HasSuffix(base, ".conf")
 }
 
 func stamps(orgs []watchOrg) map[watchOrg]map[string]stamp {
@@ -86,12 +95,9 @@ func stamps(orgs []watchOrg) map[watchOrg]map[string]stamp {
 	return out
 }
 
-func sameStamps(a, b map[watchOrg]map[string]stamp) bool {
-	return maps.EqualFunc(a, b, func(x, y map[string]stamp) bool { return maps.Equal(x, y) })
-}
-
 // mine is whether every file that differs between was and now is as desk
-// last wrote it.
+// last wrote it. A file no longer read (desk's write dropped its Include)
+// is desk's too while it is on disk as it was.
 func mine(was, now map[string]stamp) bool {
 	ownWrites.Lock()
 	defer ownWrites.Unlock()
@@ -100,8 +106,8 @@ func mine(was, now map[string]stamp) bool {
 			return false
 		}
 	}
-	for f := range was {
-		if _, ok := now[f]; !ok {
+	for f, s := range was {
+		if _, ok := now[f]; !ok && stampOf(f) != s {
 			return false
 		}
 	}
@@ -110,11 +116,12 @@ func mine(was, now map[string]stamp) bool {
 
 // watchServers looks at orgs' servers files on each tick until stop closes,
 // and calls changed with those edited by hand once the change held still
-// for a tick (an editor writes more than once). An organization new to orgs
-// is only noted.
+// for a tick (an editor writes more than once), each organization on its
+// own: one that keeps changing doesn't hold another's back. An organization
+// new to orgs is only noted.
 func watchServers(orgs func() []watchOrg, tick <-chan time.Time, stop <-chan struct{}, changed func([]watchOrg)) {
 	last := stamps(orgs())
-	var pend map[watchOrg]map[string]stamp
+	pend := map[watchOrg]map[string]stamp{}
 	for {
 		select {
 		case <-stop:
@@ -122,23 +129,34 @@ func watchServers(orgs func() []watchOrg, tick <-chan time.Time, stop <-chan str
 		case <-tick:
 		}
 		now := stamps(orgs())
-		switch {
-		case pend != nil && sameStamps(now, pend):
-			var out []watchOrg
-			for o, files := range now {
-				if was, ok := last[o]; ok && !maps.Equal(was, files) && !mine(was, files) {
+		var out []watchOrg
+		for o, files := range now {
+			was, known := last[o]
+			p, pending := pend[o]
+			switch {
+			case !known:
+				last[o] = files
+			case pending && maps.Equal(files, p):
+				if !maps.Equal(was, files) && !mine(was, files) {
 					out = append(out, o)
 				}
+				last[o] = files
+				delete(pend, o)
+			case maps.Equal(files, was):
+				delete(pend, o)
+			default:
+				pend[o] = files
 			}
-			slices.SortFunc(out, func(a, b watchOrg) int { return strings.Compare(a.Name, b.Name) })
-			last, pend = now, nil
-			if len(out) > 0 {
-				changed(out)
+		}
+		for o := range last {
+			if _, ok := now[o]; !ok {
+				delete(last, o)
+				delete(pend, o)
 			}
-		case sameStamps(now, last):
-			pend = nil
-		default:
-			pend = now
+		}
+		slices.SortFunc(out, func(a, b watchOrg) int { return strings.Compare(a.Name, b.Name) })
+		if len(out) > 0 {
+			changed(out)
 		}
 	}
 }

@@ -169,19 +169,17 @@ func legacyFixes(err error) []legacyFix {
 
 // blockLines is where host's Host block is in an ssh_config's lines: its
 // Host line and the line after its end (the next Host, Match or #@ group);
-// -1 when it has none.
+// -1 when it has none. Keywords go through sshKeyword, so "Host=a" bounds a
+// block too.
 func blockLines(lines []string, host string) (start, end int) {
 	start, end = -1, len(lines)
 	for i, l := range lines {
-		fs := strings.Fields(l)
-		if len(fs) == 0 {
-			continue
-		}
-		kw := strings.ToLower(fs[0])
-		if start >= 0 && (kw == "host" || kw == "match" || kw == "#@" && len(fs) > 1 && fs[1] == "group") {
+		kw, rest := sshKeyword(strings.TrimSpace(l))
+		_, group := groupOf(l)
+		if start >= 0 && (kw == "host" || kw == "match" || group) {
 			return start, i
 		}
-		if kw == "host" && slices.Contains(fs[1:], host) {
+		if kw == "host" && slices.Contains(strings.Fields(rest), host) {
 			start = i
 		}
 	}
@@ -229,9 +227,11 @@ func applyFixes(path, host string, fixes []legacyFix) error {
 		add = append([]string{"    # old server: algorithms modern OpenSSH disables (added by desk)"}, add...)
 		lines = append(lines[:start+1], append(add, lines[start+1:]...)...)
 	}
-	err = os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644)
+	if err := os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644); err != nil {
+		return err
+	}
 	wroteServers(path)
-	return err
+	return nil
 }
 
 // portFwd is a port forward on a server's ssh connection: kind "L" (a local

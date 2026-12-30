@@ -316,7 +316,8 @@ func serverChange(org, tool string, a ServerArgs) (path, old, next string, err e
 	}
 	switch {
 	case tool == "remove_server":
-		if names := strings.Fields(lines[start])[1:]; len(names) > 1 { // one Host line for several: only this name goes
+		if _, rest := sshKeyword(strings.TrimSpace(lines[start])); len(strings.Fields(rest)) > 1 { // one Host line for several: only this name goes
+			names := strings.Fields(rest)
 			lines[start] = "Host " + strings.Join(slices.DeleteFunc(names, func(n string) bool { return n == h.alias }), " ")
 		} else {
 			lines = slices.Delete(lines, start, end)
@@ -329,6 +330,9 @@ func serverChange(org, tool string, a ServerArgs) (path, old, next string, err e
 	default:
 		block := setLines(slices.Clone(lines[start:e]), kv)
 		if a.Ungroup && h.group != "" || a.Group != "" && a.Group != h.group {
+			if a.Group == "" && h.file != serversPath(org) { // an Include's hosts before its first group are in the Include line's: an empty group line ends that
+				block = append([]string{"#@ group"}, block...)
+			}
 			next = insertBlock(strings.Join(slices.Concat(lines[:start], lines[end:]), "\n"), a.Group, block)
 		} else {
 			next = strings.Join(slices.Concat(lines[:start], block, lines[e:]), "\n")
@@ -386,9 +390,11 @@ func writeServers(path, text string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	err := os.WriteFile(path, []byte(text), 0o600)
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		return err // not desk's: whatever is there is left for the watch to see
+	}
 	wroteServers(path)
-	return err
+	return nil
 }
 
 func serverDone(tool, name, path string) string {

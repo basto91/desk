@@ -123,6 +123,57 @@ func TestUngroupServer(t *testing.T) {
 	}
 }
 
+// TestUngroupIncluded: a server ungrouped in an Include read under a group
+// ends up in no group, not in the Include line's.
+func TestUngroupIncluded(t *testing.T) {
+	org, file := serversOrg(t, "#@ group web\nInclude hosts.conf\n")
+	inc := filepath.Join(filepath.Dir(file), "hosts.conf")
+	os.WriteFile(inc, []byte("Host x\n#@ group db\nHost a\n"), 0o600)
+	if _, err := ServerSave(org, "edit_server", ServerArgs{Name: "a", Ungroup: true}); err != nil {
+		t.Fatal(err)
+	}
+	hs, _ := parseServers(file, org, false)
+	groups := map[string]string{}
+	for _, h := range hs {
+		groups[h.alias] = h.group
+	}
+	if groups["a"] != "" || groups["x"] != "web" {
+		t.Errorf("groups %v:\n%s", groups, readFile(t, inc))
+	}
+}
+
+// TestRemoveServerEquals: a "Host=" line after the server's block ends it,
+// so removing the server leaves that block.
+func TestRemoveServerEquals(t *testing.T) {
+	org, _ := serversOrg(t, "Host a\n    User deploy\nHost=*.example.com\n    Port 2222\n")
+	if next := change(t, org, "remove_server", ServerArgs{Name: "a"}); next != "Host=*.example.com\n    Port 2222\n" {
+		t.Errorf("remove:\n%q", next)
+	}
+	org, _ = serversOrg(t, "Host=a b\n    User deploy\n")
+	if next := change(t, org, "remove_server", ServerArgs{Name: "a"}); next != "Host b\n    User deploy\n" {
+		t.Errorf("one name of a Host= line:\n%q", next)
+	}
+}
+
+// TestWriteServersFails: a write that fails isn't noted as desk's, so the
+// watch still sees what is in the file.
+func TestWriteServersFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root writes a read-only file")
+	}
+	_, file := serversOrg(t, someServers)
+	os.Chmod(file, 0o400)
+	if err := writeServers(file, "Host b\n"); err == nil {
+		t.Fatal("wrote a read-only file")
+	}
+	ownWrites.Lock()
+	_, noted := ownWrites.m[file]
+	ownWrites.Unlock()
+	if noted {
+		t.Error("a failed write noted as desk's")
+	}
+}
+
 // TestRemoveServer: its block goes, or only its name from a shared Host line.
 func TestRemoveServer(t *testing.T) {
 	org, _ := serversOrg(t, someServers)

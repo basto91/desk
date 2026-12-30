@@ -3,6 +3,7 @@ package infra
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -144,13 +145,28 @@ const serversHead = `# desk's servers for this organization: an OpenSSH config (
 `
 
 // ServersOpen is org folder's servers file for the user to open, made
-// first (serversHead) when there is none.
+// first (serversHead) when there is none. Made exclusively: one another
+// writer made meanwhile is kept as it is.
 func ServersOpen(org string) (string, error) {
 	path := serversTarget(org)
-	if fileExists(path) {
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return path, err
+	}
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if errors.Is(err, fs.ErrExist) {
 		return path, nil
 	}
-	return path, writeServers(path, serversHead)
+	if err != nil {
+		return path, err
+	}
+	_, err = f.WriteString(serversHead)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		wroteServers(path)
+	}
+	return path, err
 }
 
 // Removed is the servers file before and after the form's Remove, so it

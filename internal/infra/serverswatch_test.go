@@ -11,27 +11,39 @@ import (
 	"github.com/lfdominguez/desk/internal/testwait"
 )
 
-// watchRig runs watchServers over orgs with a ticker the test ticks; tick
-// returns once the tick before it was handled (the loop takes one at a time).
+// watchRig runs watchServers over orgs with a ticker the test ticks. The
+// loop is held between ticks where it reads orgs, before it samples, so a
+// write between ticks is seen only by the next one.
 type watchRig struct {
 	tick    chan time.Time
+	at      chan struct{} // the loop reading orgs, about to sample
 	changed chan []watchOrg
 }
 
 func newWatchRig(t *testing.T, orgs ...watchOrg) *watchRig {
 	t.Helper()
-	r := &watchRig{tick: make(chan time.Time), changed: make(chan []watchOrg, 8)}
+	r := &watchRig{tick: make(chan time.Time), at: make(chan struct{}), changed: make(chan []watchOrg, 8)}
 	stop := make(chan struct{})
 	t.Cleanup(func() { close(stop) })
-	go watchServers(func() []watchOrg { return orgs }, r.tick, stop, func(o []watchOrg) { r.changed <- o })
-	r.tick <- time.Time{} // the first tick waits for the start's stamps
+	list := func() []watchOrg {
+		select {
+		case r.at <- struct{}{}:
+		case <-stop:
+		}
+		return orgs
+	}
+	go watchServers(list, r.tick, stop, func(o []watchOrg) { r.changed <- o })
+	<-r.at                // the start's stamps
+	r.tick <- time.Time{} // the first tick, held before it samples
 	return r
 }
 
-// ticks ticks n times, then once more so the last one is handled.
+// ticks has n+1 ticks sample and be handled in turn (the held one first),
+// and leaves the next one held.
 func (r *watchRig) ticks(n int) {
 	for range n + 1 {
-		r.tick <- time.Time{}
+		<-r.at
+		r.tick <- time.Time{} // taken once the one before was handled
 	}
 }
 
@@ -236,7 +248,43 @@ func TestWatchServersMine(t *testing.T) {
 	if !mine(was, map[string]stamp{a: stampOf(a), b: stampOf(b)}) {
 		t.Error("desk's own write")
 	}
+	if !mine(was, map[string]stamp{a: stampOf(a)}) {
+		t.Error("an Include desk's write dropped, the file as it was")
+	}
+	os.Remove(b)
 	if mine(was, map[string]stamp{a: stampOf(a)}) {
-		t.Error("an Include dropped")
+		t.Error("an Include dropped and its file deleted")
+	}
+}
+
+// TestWatchServersEachOrg: an organization whose edit held still is told
+// while another's file keeps changing.
+func TestWatchServersEachOrg(t *testing.T) {
+	acme, af := serversOrg(t, someServers)
+	globex := filepath.Join(t.TempDir(), "Globex")
+	gf := filepath.Join(globex, ".desk", "ssh_config")
+	os.MkdirAll(filepath.Dir(gf), 0o700)
+	os.WriteFile(gf, []byte("Host g\n"), 0o600)
+	r := newWatchRig(t, watchOrg{Name: "Acme", Dir: acme}, watchOrg{Name: "Globex", Dir: globex})
+	os.WriteFile(af, []byte(someServers+"Host new1\n"), 0o600)
+	for i := range 3 {
+		os.WriteFile(gf, []byte("Host g\n"+strings.Repeat("Host x\n", i+1)), 0o600)
+		r.ticks(0)
+	}
+	if got := r.got(t); !slices.Equal(got, []string{"Acme"}) {
+		t.Fatalf("Acme held still while Globex changed: %v", got)
+	}
+}
+
+// TestWatchServersDynamicName: a servers file named like a hosts-cmd's
+// output, set in desk.toml, is still watched.
+func TestWatchServersDynamicName(t *testing.T) {
+	org, _ := serversOrg(t, "")
+	file := filepath.Join(org, "infra", "servers-dynamic-manual.conf")
+	os.MkdirAll(filepath.Dir(file), 0o700)
+	os.WriteFile(file, []byte("Host a\n"), 0o600)
+	os.WriteFile(filepath.Join(org, ".desk", "desk.toml"), []byte("[servers]\nfile = \"infra/servers-dynamic-manual.conf\"\n"), 0o600)
+	if got := serversFiles(org); !slices.Equal(got, []string{file}) {
+		t.Fatalf("watched %v", got)
 	}
 }
