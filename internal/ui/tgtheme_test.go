@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"text/template"
@@ -377,5 +378,91 @@ func TestTgApprovalRisk(t *testing.T) {
 		if !strings.Contains(md.Markdown, "Haiku: changes services") || !strings.Contains(md.Markdown, "reload \\#\\#\\# the config") {
 			t.Errorf("%s: %q", name, md.Markdown)
 		}
+	}
+}
+
+// TestTgPrintfWide: a printf whose verbs would make far more than a
+// message is refused before fmt makes it, as is a width from an argument.
+func TestTgPrintfWide(t *testing.T) {
+	th, err := tgTheme("wide", `{{define "header"}}{{printf "`+strings.Repeat("%999999[1]s", 64)+`" "x"}}{{end}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	_, err = tgRun(th, "header", &tgMsg{Kind: "header"})
+	runtime.ReadMemStats(&after)
+	if !errors.Is(err, errTgLong) || after.TotalAlloc-before.TotalAlloc > 16<<20 {
+		t.Fatalf("%v, %d bytes made", err, after.TotalAlloc-before.TotalAlloc)
+	}
+	star, _ := tgTheme("star", `{{define "header"}}{{printf "%*d" 9 1}}{{end}}`)
+	if _, err := tgRun(star, "header", &tgMsg{Kind: "header"}); !errors.Is(err, errTgLong) {
+		t.Fatalf("star: %v", err)
+	}
+	if !tgFormatFits("%s · %d%%", []any{"a", 1}) {
+		t.Fatal("a plain format refused")
+	}
+}
+
+// TestTgJoinBounded: join weighs its parts before joining them.
+func TestTgJoinBounded(t *testing.T) {
+	th, _ := tgTheme("j", `{{define "header"}}{{$s := printf "%060000d" 1}}{{join "" $s $s}}{{end}}`)
+	if _, err := tgRun(th, "header", &tgMsg{Kind: "header"}); !errors.Is(err, errTgLong) {
+		t.Fatalf("%v", err)
+	}
+}
+
+// TestTgShownWhole: a theme that names a command's letters without its
+// code block still gets the block.
+func TestTgShownWhole(t *testing.T) {
+	th, _ := tgTheme("d", `{{define "approval"}}Details{{end}}`)
+	if s, _ := tgLay(th, &tgMsg{Kind: "approval", Code: &tgCode{"sh", "ls"}}); s != "Details\n\n```sh\nls\n```" {
+		t.Fatalf("%q", s)
+	}
+}
+
+// TestTgTooLong: a layout over one message's length goes in ficha; when
+// ficha's is too, the title and the command alone; a command too long
+// for a message can't be shown, so tgShows says no.
+func TestTgTooLong(t *testing.T) {
+	th, _ := tgTheme("big", `{{define "header"}}{{printf "%040000d" 1}}{{end}}`)
+	if s, err := tgLay(th, &tgMsg{Kind: "header", Title: "T"}); s != "### T" || !errors.Is(err, errTgSend) {
+		t.Fatalf("%q %v", s, err)
+	}
+	why := &tgMsg{Kind: "permission", Title: "Permission needed", Fields: []tgField{{"Why", strings.Repeat("y", 70000)}}, Code: &tgCode{"sh", "ls"}}
+	if s, _ := tgLay(nil, why); s != "Permission needed\n\n```sh\nls\n```" || !tgShows(s, why) {
+		t.Fatalf("%q", s)
+	}
+	huge := &tgMsg{Kind: "permission", Title: "Permission needed", Code: &tgCode{"sh", strings.Repeat("x", tgSendMax)}}
+	if s, _ := tgLay(nil, huge); tgShows(s, huge) || !strings.Contains(s, "answer it in desk") {
+		t.Fatalf("%q", s[:min(len(s), 200)])
+	}
+}
+
+// TestTgListsCut: a theme sees each list cut to tgRangeRuns, so nested
+// ranges do no more work than tgBound allowed.
+func TestTgListsCut(t *testing.T) {
+	th, err := tgTheme("n", `{{define "header"}}{{range $.Links}}{{range $.Links}}x{{end}}{{end}}{{end}}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err := tgRun(th, "header", &tgMsg{Kind: "header", Links: make([]tgField, 80)}); err != nil || len(s) != tgRangeRuns*tgRangeRuns {
+		t.Fatalf("%d %v", len(s), err)
+	}
+}
+
+// TestTgLinksMasked: a link whose address carries a secret shows masked
+// and unlinked; its state is masked too.
+func TestTgLinksMasked(t *testing.T) {
+	c := &kanban.Card{Num: 1, Links: []kanban.Link{
+		{URL: "https://app.example.com/view?token=abcdef123", State: "ghp_" + strings.Repeat("b", 36)},
+		{URL: "https://example.com/a", Ref: "A"},
+	}}
+	fs := cardLinkFields(c)
+	if strings.Contains(fs[0].V, "abcdef") || strings.Contains(fs[0].V, "](") || strings.Contains(fs[0].V, "bbbb") {
+		t.Fatalf("%q", fs[0].V)
+	}
+	if fs[1].V != "[A](https://example.com/a)" {
+		t.Fatalf("%q", fs[1].V)
 	}
 }

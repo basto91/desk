@@ -115,7 +115,7 @@ func (u *ui) tgOrgThemes(gtx layout.Context, p *tgPick) layout.Dimensions {
 					}),
 					layout.Rigid(func(gtx layout.Context) layout.Dimensions {
 						gtx.Constraints.Min = image.Point{}
-						return u.choice(gtx, "tgTheme"+org, names, cur, tgMissingTint(known), func(i int) {
+						return u.choice(gtx, tgOrgChoice(org), names, cur, tgMissingTint(known), func(i int) {
 							switch {
 							case i == 0:
 								ed.SetText("")
@@ -129,6 +129,10 @@ func (u *ui) tgOrgThemes(gtx layout.Context, p *tgPick) layout.Dimensions {
 	}
 	return layout.Flex{Axis: layout.Vertical}.Layout(gtx, rows...)
 }
+
+// tgOrgChoice is org's chip row id: choice appends the index, so the name
+// is closed off, or Acme's tenth chip and Acme1's first would be one button.
+func tgOrgChoice(org string) string { return "tgThemeOrg:" + org + ":" }
 
 // tgChoices are the chips for a saved theme cur among known ("" lights
 // the one named none, else the first): a name no theme has any more is a

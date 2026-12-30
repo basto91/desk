@@ -34,8 +34,8 @@ func tgFoot(s string) string { return "<footer>" + s + "</footer>" }
 // with the card's own values for themes that lay it out themselves.
 func cardMsg(kind string, c *kanban.Card, col string) *tgMsg {
 	return &tgMsg{Kind: kind, Title: tgEsc(c.Title), Fields: cardFields(c, col), Links: cardLinkFields(c), Card: &tgCard{
-		Key: c.Key(), Org: tgfmt.Escape(c.Org), Title: tgEsc(c.Title), Status: tgEsc(statusWords(c)),
-		Emoji: rmEmoji(c.Status), Column: tgfmt.Escape(col), Session: sessionWords(c),
+		Key: c.Key(), Org: tgEsc(c.Org), Title: tgEsc(c.Title), Status: tgEsc(statusWords(c)),
+		Emoji: rmEmoji(c.Status), Column: tgEsc(col), Session: sessionWords(c),
 	}}
 }
 
@@ -44,20 +44,24 @@ func cardMsg(kind string, c *kanban.Card, col string) *tgMsg {
 func cardFields(c *kanban.Card, col string) []tgField {
 	card := "`" + c.Key() + "`"
 	if c.Org != "" {
-		card += " · " + tgfmt.Escape(c.Org)
+		card += " · " + tgEsc(c.Org)
 	}
-	fs := []tgField{{"Card", card}, {"Status", rmEmoji(c.Status) + " " + tgEsc(statusWords(c))}, {"Column", tgfmt.Escape(col)}}
+	fs := []tgField{{"Card", card}, {"Status", rmEmoji(c.Status) + " " + tgEsc(statusWords(c))}, {"Column", tgEsc(col)}}
 	return append(fs, cardLinkFields(c)...)
 }
 
 // cardLinkFields are card c's links as fields, each by what it is, with its
-// state.
+// state, every value masked; a URL Redact would change carries a secret,
+// so it is shown masked, not linked.
 func cardLinkFields(c *kanban.Card) []tgField {
 	var fs []tgField
 	for _, l := range c.Links {
-		v := "[" + tgfmt.Escape(cmp.Or(l.Ref, l.URL)) + "](" + l.URL + ")"
+		v := tgEsc(cmp.Or(l.Ref, l.URL))
+		if tgfmt.Redact(l.URL) == l.URL {
+			v = "[" + v + "](" + l.URL + ")"
+		}
 		if l.State != "" {
-			v += " · " + tgfmt.Escape(l.State)
+			v += " · " + tgEsc(l.State)
 		}
 		fs = append(fs, tgField{linkLabel(l), v})
 	}

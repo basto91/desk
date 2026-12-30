@@ -47,8 +47,8 @@ func TestTelegramThemePart(t *testing.T) {
 	delete(pick.bad, "")
 	h.draw(sz, w)
 	h.clickIn(sz, all, w, "tgTheme1") // compact
-	h.clickIn(sz, all, w, "tgThemeAcme4")
-	h.clickIn(sz, all, w, "tgThemeGlobex0") // default: none of its own
+	h.clickIn(sz, all, w, tgOrgChoice("Acme")+"4")
+	h.clickIn(sz, all, w, tgOrgChoice("Globex")+"0") // default: none of its own
 	h.draw(sz, w)
 	if d.tgPick.prevKey != "compact" || !strings.Contains(d.tgPick.prev, "🔐 **Permission**") {
 		t.Fatalf("preview %q: %q", d.tgPick.prevKey, d.tgPick.prev)
@@ -111,5 +111,13 @@ func TestTgPreview(t *testing.T) {
 	p.prev = "kept"
 	if p.preview("ficha") != "kept" || p.preview("minimal") == "kept" {
 		t.Fatal("not cached per theme")
+	}
+}
+
+// TestTgOrgChoice: two organizations' theme chips never share a button,
+// Acme's tenth and Acme1's first included.
+func TestTgOrgChoice(t *testing.T) {
+	if a, b := tgOrgChoice("Acme")+"10", tgOrgChoice("Acme1")+"0"; a == b {
+		t.Fatalf("both %q", a)
 	}
 }

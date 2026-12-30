@@ -53,3 +53,14 @@ func TestTelegram(t *testing.T) {
 		t.Fatal(s)
 	}
 }
+
+// TestTelegramMigrateTheme: a [telegram] theme alone doesn't stop an older
+// [phone] from moving, and the theme stays.
+func TestTelegramMigrateTheme(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	os.MkdirAll(filepath.Dir(SettingsFile()), 0o700)
+	os.WriteFile(SettingsFile(), []byte("[phone]\ntoken_env = \"TG\"\nchat_id = 42\n[telegram]\ntheme = \"compact\"\n"), 0o600)
+	if p := PhoneSettings(); p.TokenEnv != "TG" || p.Chat != 42 || p.Theme != "compact" {
+		t.Fatalf("%+v", p)
+	}
+}

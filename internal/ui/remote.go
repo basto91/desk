@@ -582,7 +582,11 @@ func rmPack(parts []string) (posts []string) {
 // rmAsk is card c's request as a sheet with its buttons.
 func (u *ui) rmAsk(c *kanban.Card, a *askState) *tgbot.Out {
 	m, rows := u.rmAskMsg(c, a)
-	return &tgbot.Out{Markdown: u.tgMD(c.Org, m), Rows: rows}
+	md := u.tgMD(c.Org, m)
+	if !tgShows(md, m) { // too long to show its command: answered in desk
+		rows = nil
+	}
+	return &tgbot.Out{Markdown: md, Rows: rows}
 }
 
 // rmAskMsg is card c's request as a message and its buttons: Allow once,

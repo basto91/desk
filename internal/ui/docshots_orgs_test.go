@@ -151,7 +151,7 @@ func init() {
 			orgsAway(s)
 			s.shot("orgs-settings-telegram", cut{"bot", rows(page.Min.Y, theme.Min.Y-int(40*shotScale)), false})
 			theme = top("tgTheme0")
-			last := s.at("tgTheme" + s.u.orgList[len(s.u.orgList)-1] + "0") // the last organization's choices end the part
+			last := s.at(tgOrgChoice(s.u.orgList[len(s.u.orgList)-1]) + "0") // the last organization's choices end the part
 			orgsAway(s)
 			s.shot("orgs-settings-telegram-look", cut{"theme", rows(theme.Min.Y-int(32*shotScale), last.Max.Y+int(4*shotScale)), false})
 			login := top("tgLogin")

@@ -608,3 +608,14 @@ func TestPhoneKeep(t *testing.T) {
 		t.Fatal("an old run kept")
 	}
 }
+
+// TestInboxNoteMasked: /inbox masks a card's note before cutting it, so a
+// token cut short can't slip past the mask.
+func TestInboxNoteMasked(t *testing.T) {
+	h := newHarness(t)
+	h.u.b.Add(h.u.b.Column("In progress"), kanban.Card{Title: "Keys", Org: "Acme", Status: kanban.StatusBlocked,
+		Note: strings.Repeat("x", 62) + " AKIA1234567890123456"})
+	if s := h.u.gnInbox(); strings.Contains(s, "AKIA") || !strings.Contains(s, "xxx") {
+		t.Fatalf("%s", s)
+	}
+}

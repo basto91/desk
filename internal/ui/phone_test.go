@@ -161,6 +161,7 @@ func TestPhonePermission(t *testing.T) {
 	if b, _ := f.said("editMessageText", "<footer>→ Allowed</footer>"); b == nil || b["reply_markup"] != nil {
 		t.Fatalf("edit %v", f.sent[len(f.sent)-1])
 	}
+	h.pumpUntil("sheet dropped once edited", func() bool { _, ok := h.u.phone.sheets[id]; return !ok })
 	f.ups <- tgPress(42, 999, "p2") // Deny, too late, on a message desk kept no sheet of: plain text
 	h.pumpUntil("stale", func() bool { b, _ := f.said("editMessageText", "→ Already answered"); return b != nil })
 
@@ -260,4 +261,32 @@ func TestPhoneOff(t *testing.T) {
 	cancel()
 	<-done
 	h.u.phonePoll(ctx, &tgbot.Bot{Token: "x"}) // ended already: returns
+}
+
+// TestPhonePressUnknownSheet: a press on a rich message desk holds no
+// sheet of (sent before a restart: no text comes back) takes only the
+// buttons off, keeping the message as it was.
+func TestPhonePressUnknownSheet(t *testing.T) {
+	h := newHarness(t)
+	f := newFakeTG(t)
+	phoneOn(t, h, "chat_id = 42\n")
+	m := &tgbot.Message{ID: 555}
+	m.Chat.ID = 42
+	f.ups <- tgbot.Update{Callback: &tgbot.Callback{ID: "cb", Data: "p9", Message: m}}
+	h.pumpUntil("buttons off", func() bool { b, _ := f.said("editMessageReplyMarkup", ""); return b != nil })
+	if b, _ := f.said("editMessageText", ""); b != nil {
+		t.Fatalf("body replaced: %v", b)
+	}
+}
+
+// TestPhoneSheetsBounded: past phoneKeep sheets the oldest is forgotten.
+func TestPhoneSheetsBounded(t *testing.T) {
+	replace(t, &phoneKeep, 2)
+	p := &phoneState{}
+	for id := int64(1); id <= 3; id++ {
+		p.keepSheet(id, "md")
+	}
+	if _, ok := p.sheets[1]; ok || len(p.sheets) != 2 || len(p.sheetIDs) != 2 {
+		t.Fatalf("%v %v", p.sheets, p.sheetIDs)
+	}
 }

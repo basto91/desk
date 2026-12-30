@@ -157,7 +157,7 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	risk := u.rmRisk(org, *a)
 	if !fresh {
 		if o := u.rmApprovalOut(org, s.Name, *a, t.AskMedia, risk); cmp.Or(o.Markdown, o.HTML) != t.AskText {
-			o.Rows = u.rmApprovalRows(org, *a)
+			u.rmApprovalAsk(org, &o, *a)
 			j.askEdit = &o
 		}
 		return
@@ -187,7 +187,7 @@ func (u *ui) rmInfraAsk(j *rmJob, org string, s *infra.TabStatus, a *infra.Appro
 	if kind == "photo" && a.Title != "" && !strings.Contains(o.HTML, "</pre>") { // the caption couldn't fold it
 		j.ops = append(j.ops, rmDiffDoc(a.Cmd, "change.diff"))
 	}
-	o.Rows = u.rmApprovalRows(org, *a)
+	u.rmApprovalAsk(org, &o, *a)
 	j.ask, j.askID, j.askKind, j.askName, j.askFile, j.askCmd = &o, key, kind, name, file, a.Cmd
 	if a.Title == "" && !a.Keys && pane != nil {
 		j.askPane = a.Host
@@ -205,6 +205,23 @@ func paneNamed(ps []infra.PaneStatus, name string) *infra.PaneStatus {
 		}
 	}
 	return nil
+}
+
+// rmApprovalMsg is approval a's title and its command or diff, masked.
+func rmApprovalMsg(a infra.Approval) *tgMsg {
+	m := &tgMsg{Kind: "approval", Title: "Permission needed", Code: &tgCode{"sh", tgfmt.Redact(a.Cmd)}}
+	if a.Title != "" {
+		m.Title, m.Code.Lang = tgLine(a.Title), "diff"
+	}
+	return m
+}
+
+// rmApprovalAsk gives o approval a's buttons, unless o's Markdown couldn't
+// show its command (too long for one message: it is answered in desk).
+func (u *ui) rmApprovalAsk(org string, o *tgbot.Out, a infra.Approval) {
+	if o.Markdown == "" || tgShows(o.Markdown, rmApprovalMsg(a)) {
+		o.Rows = u.rmApprovalRows(org, a)
+	}
 }
 
 // rmApprovalOut is approval a of tab as a message's text: rich Markdown
@@ -236,10 +253,7 @@ func (u *ui) rmApprovalOut(org, tab string, a infra.Approval, media, risk string
 		}
 		return tgbot.Out{HTML: h}
 	}
-	m := &tgMsg{Kind: "approval", Title: "Permission needed", Code: &tgCode{"sh", cmd}}
-	if a.Title != "" {
-		m.Title, m.Code = tgLine(a.Title), &tgCode{"diff", cmd}
-	}
+	m := rmApprovalMsg(a)
 	host := ""
 	if a.Host != "" {
 		host = rmCode(a.Host)

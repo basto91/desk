@@ -82,9 +82,17 @@ func TelegramSession() string {
 }
 
 // migrateTelegram moves an older settings.toml's [phone] into [telegram],
-// once: what reads or saves settings sees only the new.
+// once: what reads or saves settings sees only the new. A [telegram] theme
+// alone doesn't count as settings already moved (it can be added by hand
+// before the bot is), and it is kept over the old part's.
 func migrateTelegram(s *settings) {
-	if s.Telegram.Phone == (Phone{}) && s.Phone != (Phone{}) {
+	bare := s.Telegram.Phone
+	bare.Theme = ""
+	if bare == (Phone{}) && s.Phone != (Phone{}) {
+		theme := s.Telegram.Phone.Theme
 		s.Telegram.Phone, s.Phone = s.Phone, Phone{}
+		if theme != "" {
+			s.Telegram.Phone.Theme = theme
+		}
 	}
 }

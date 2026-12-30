@@ -103,12 +103,17 @@ func tgTheme(name, text string) (*template.Template, error) {
 		},
 		"join": func(sep string, parts ...string) (string, error) {
 			var keep []string
+			n := 0
 			for _, p := range parts {
 				if p != "" {
 					keep = append(keep, p)
+					n += len(p) + len(sep)
 				}
 			}
-			return tgCapped(strings.Join(keep, sep))
+			if n > tgOutMax+len(sep) { // weighed before strings.Join makes it
+				return "", errTgLong
+			}
+			return strings.Join(keep, sep), nil
 		},
 		"fence": func(c *tgCode) string {
 			if c == nil {
@@ -126,18 +131,103 @@ func tgTheme(name, text string) (*template.Template, error) {
 		},
 		// Go's own text makers, each held to tgOutMax: a string passed down
 		// doubled at every call, or a wide verb ("%0999999d"), would add up.
-		"print":    func(a ...any) (string, error) { return tgCapped(fmt.Sprint(a...)) },
-		"println":  func(a ...any) (string, error) { return tgCapped(fmt.Sprintln(a...)) },
-		"printf":   func(f string, a ...any) (string, error) { return tgCapped(fmt.Sprintf(f, a...)) },
-		"html":     func(a ...any) (string, error) { return tgCapped(template.HTMLEscaper(a...)) },
-		"js":       func(a ...any) (string, error) { return tgCapped(template.JSEscaper(a...)) },
-		"urlquery": func(a ...any) (string, error) { return tgCapped(template.URLQueryEscaper(a...)) },
+		// Their input is weighed first (tgArgsFit, tgFormatFits), so what
+		// they make is bounded before it is made; the escapers never write
+		// less than they read.
+		"print":    tgMaker(fmt.Sprint),
+		"println":  tgMaker(fmt.Sprintln),
+		"html":     tgMaker(template.HTMLEscaper),
+		"js":       tgMaker(template.JSEscaper),
+		"urlquery": tgMaker(template.URLQueryEscaper),
+		"printf": func(f string, a ...any) (string, error) {
+			if !tgFormatFits(f, a) {
+				return "", errTgLong
+			}
+			return tgCapped(fmt.Sprintf(f, a...))
+		},
 	})
 	if _, err := t.Parse(text); err != nil {
 		return nil, err
 	}
 	return t, tgBound(t)
 }
+
+// tgMaker is mk held to tgOutMax: its arguments weighed before it runs,
+// what it made after.
+func tgMaker(mk func(...any) string) func(...any) (string, error) {
+	return func(a ...any) (string, error) {
+		if !tgArgsFit(a) {
+			return "", errTgLong
+		}
+		return tgCapped(mk(a...))
+	}
+}
+
+// tgArgsFit is whether a's values, as text, add up to at most tgOutMax.
+// A string is weighed by its length; anything else is already held in
+// memory, so printing it costs about what it holds.
+func tgArgsFit(a []any) bool {
+	n := 0
+	for _, x := range a {
+		if s, ok := x.(string); ok {
+			n += len(s)
+		} else {
+			n += len(fmt.Sprint(x))
+		}
+		if n > tgOutMax {
+			return false
+		}
+	}
+	return true
+}
+
+// tgFmtMax is the most a printf may be expected to make before its
+// result is checked against tgOutMax.
+const tgFmtMax = 4 << 20
+
+// tgFormatFits is whether Sprintf(f, a...) can't make more than tgFmtMax:
+// fmt makes the whole text before anything checks it, so 4000 wide verbs
+// ("%999999[1]s") would take gigabytes. Each verb is counted at its width
+// and precision plus four times the longest argument (%q, %x) and a
+// number's digits; a width or precision taken from an argument ("*") is
+// refused.
+func tgFormatFits(f string, a []any) bool {
+	longest := 0
+	for _, x := range a {
+		if s, ok := x.(string); ok {
+			longest = max(longest, len(s))
+		} else {
+			longest = max(longest, len(fmt.Sprint(x)))
+		}
+	}
+	n := len(f)
+	for i := 0; i < len(f); i++ {
+		if f[i] != '%' {
+			continue
+		}
+		for i++; i < len(f) && f[i] != '%' && !tgVerb(f[i]); i++ {
+			switch c := f[i]; {
+			case c == '*':
+				return false
+			case c >= '0' && c <= '9':
+				w := 0
+				for ; i < len(f) && f[i] >= '0' && f[i] <= '9'; i++ {
+					w = min(w*10+int(f[i]-'0'), tgFmtMax+1)
+				}
+				i--
+				n += w
+			}
+		}
+		n += 4*longest + 400
+		if n > tgFmtMax {
+			return false
+		}
+	}
+	return true
+}
+
+// tgVerb is whether c ends a printf directive: a letter.
+func tgVerb(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' }
 
 // tgCapped is s, or an error past tgOutMax.
 func tgCapped(s string) (string, error) {
@@ -345,20 +435,69 @@ func tgRun(t *template.Template, kind string, m *tgMsg) (s string, err error) {
 		}
 	}()
 	var b tgCap
-	err = t.ExecuteTemplate(&b, kind, m)
+	err = t.ExecuteTemplate(&b, kind, tgClipLists(m))
 	return strings.TrimSpace(b.String()), err
 }
 
-// tgShown is s with every command or diff of m it leaves out added as a
-// code block: a button never approves what the message doesn't show.
+// tgClipLists is m with each of its lists (an Ask's too) cut to
+// tgRangeRuns items: tgBound counts every range at that many runs, so
+// longer lists under nested ranges would do far more work than it
+// allowed (four ranges over 80 links, 80⁴ runs).
+func tgClipLists(m *tgMsg) *tgMsg {
+	if m == nil {
+		return nil
+	}
+	c := *m
+	c.Fields = m.Fields[:min(len(m.Fields), tgRangeRuns)]
+	c.Links = m.Links[:min(len(m.Links), tgRangeRuns)]
+	c.Questions = nil
+	for _, q := range m.Questions[:min(len(m.Questions), tgRangeRuns)] {
+		q.Options = q.Options[:min(len(q.Options), tgRangeRuns)]
+		c.Questions = append(c.Questions, q)
+	}
+	c.Ask = tgClipLists(m.Ask)
+	return &c
+}
+
+// tgShown is s with every command or diff of m it doesn't show whole
+// added as a code block: a button never approves what the message
+// doesn't show.
 func tgShown(s string, m *tgMsg) string {
-	for _, x := range []*tgMsg{m, m.Ask} {
-		if x != nil && x.Code != nil && strings.TrimSpace(x.Code.Text) != "" && !strings.Contains(s, x.Code.Text) {
-			s += "\n\n" + tgfmt.Fence(x.Code.Lang, x.Code.Text)
+	for _, c := range tgCodes(m) {
+		if f := tgfmt.Fence(c.Lang, c.Text); !strings.Contains(s, f) {
+			s += "\n\n" + f
 		}
 	}
 	return s
 }
+
+// tgShows is whether s shows every command or diff of m whole, as the
+// fence makes it; a message that can't is sent without its buttons.
+func tgShows(s string, m *tgMsg) bool {
+	for _, c := range tgCodes(m) {
+		if !strings.Contains(s, tgfmt.Fence(c.Lang, c.Text)) {
+			return false
+		}
+	}
+	return true
+}
+
+// tgCodes are the commands and diffs m and its request carry.
+func tgCodes(m *tgMsg) []*tgCode {
+	var cs []*tgCode
+	for _, x := range []*tgMsg{m, m.Ask} {
+		if x != nil && x.Code != nil && strings.TrimSpace(x.Code.Text) != "" {
+			cs = append(cs, x.Code)
+		}
+	}
+	return cs
+}
+
+// tgSendMax is what Telegram takes in one message, in UTF-16 units.
+const tgSendMax = 32768
+
+// tgFits is whether s goes in one message.
+func tgFits(s string) bool { return tgfmt.Len(s) <= tgSendMax }
 
 // tgRender is m laid out by theme t (nil: the default); a kind t lacks
 // or fails at is the default's.
@@ -367,22 +506,37 @@ func tgRender(t *template.Template, m *tgMsg) string {
 	return s
 }
 
-// tgLay is tgRender with t's failure, if it failed.
+// tgLay is tgRender with t's failure, if it failed. A layout too long for
+// one message is a failure too; when even the default's is, the title
+// and m's commands stand alone, and past that the title says to answer
+// in desk (tgShows is then false: no buttons go with it).
 func tgLay(t *template.Template, m *tgMsg) (string, error) {
 	var failed error
 	if t != nil && t != tgFicha && t.Lookup(m.Kind) != nil {
 		var s string
 		if s, failed = tgRun(t, m.Kind, m); failed == nil {
-			return tgShown(s, m), nil
+			if s = tgShown(s, m); tgFits(s) {
+				return s, nil
+			}
+			failed = errTgSend
 		}
 	}
-	var b strings.Builder
+	var b tgCap
 	if err := tgFicha.ExecuteTemplate(&b, m.Kind, m); err != nil {
-		telemetry.Report("telegram theme", err)
-		return m.Title, failed
+		if !errors.Is(err, errTgLong) {
+			telemetry.Report("telegram theme", err)
+		}
+	} else if s := tgShown(strings.TrimSpace(b.String()), m); tgFits(s) {
+		return s, failed
 	}
-	return strings.TrimSpace(b.String()), failed
+	if s := tgShown(m.Title, m); tgFits(s) {
+		return s, failed
+	}
+	return strings.TrimSpace(m.Title + "\n\n_Too long to show here: answer it in desk._"), failed
 }
+
+// errTgSend is a layout too long for one Telegram message.
+var errTgSend = fmt.Errorf("wrote over %d characters, more than one message takes", tgSendMax)
 
 // tgTrial is one message of each kind, as desk makes them for card
 // DESK-1: what a theme is tried on as it loads.

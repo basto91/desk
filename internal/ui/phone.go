@@ -43,7 +43,8 @@ type phoneState struct {
 	runs      map[string]func() string // a General chat button's data → what it does (remote_general.go)
 	keep      map[string]bool          // those of runs whose message keeps its buttons when pressed
 	cards     map[int64]string         // a message sent → its card's id, for replies
-	sheets    map[int64]string         // a sheet with buttons sent → its Markdown, edited when one is pressed. ponytail: never pruned (one per request told, a few KB); forget them with phoneKeep's buttons if it grows
+	sheets    map[int64]string         // a sheet with buttons sent → its Markdown, edited when one is pressed; dropped once edited, the oldest past phoneKeep
+	sheetIDs  []int64                  // sheets' keys, oldest first
 	gnAsked   bool                     // the Desk agent's turn was asked from here: its answer comes back (deskagent.go)
 	gnSaid    []string                 // what it said this turn
 	gnThread  int64                    // the topic its question came from
@@ -235,10 +236,15 @@ func (u *ui) phoneUpdate(up tgbot.Update) {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
 			bot.Answer(ctx, cb.ID, said)
-			if len(m.Photo) > 0 { // a diff's picture (phonePic): its caption says it
+			switch {
+			case len(m.Photo) > 0: // a diff's picture (phonePic): its caption says it
 				bot.Caption(ctx, msg, tgbot.Out{Chat: chat, Text: m.Caption + "\n\n→ " + said})
-			} else {
-				bot.Change(ctx, msg, o)
+			case o.Text == "" && o.Markdown == "": // its body unknown: kept, the buttons taken off
+				bot.Buttons(ctx, chat, msg, nil)
+			default:
+				if bot.Change(ctx, msg, o) == nil && o.Markdown != "" {
+					u.later(func() { delete(u.phone.sheets, msg) })
+				}
 			}
 		}()
 		return
@@ -321,6 +327,9 @@ func (u *ui) phoneTell(c *kanban.Card, what string) {
 		m.Said, m.Foot = said[0], "Reply to this message to answer"
 	}
 	o.Markdown = u.tgMD(c.Org, m)
+	if !tgShows(o.Markdown, m) { // too long to show its command: answered in desk
+		o.Rows = nil
+	}
 	u.phonePost(u.gtThread("inbox"), o, c.ID)
 }
 
@@ -378,21 +387,37 @@ func (u *ui) phonePost(thread int64, o tgbot.Out, card string) {
 				u.phone.cards[id] = card
 			}
 			if o.Markdown != "" && len(o.Rows) > 0 {
-				if u.phone.sheets == nil { // made on the first, as tests' own phones lack it
-					u.phone.sheets = map[int64]string{}
-				}
-				u.phone.sheets[id] = o.Markdown
+				u.phone.keepSheet(id, o.Markdown)
 			}
 		})
 	})
 }
 
+// keepSheet keeps sheet md of message id for phoneAnswered; past
+// phoneKeep the oldest goes, as its buttons are forgotten by then too.
+func (p *phoneState) keepSheet(id int64, md string) {
+	if p.sheets == nil { // made on the first, as tests' own phones lack it
+		p.sheets = map[int64]string{}
+	}
+	p.sheets[id] = md
+	p.sheetIDs = append(p.sheetIDs, id)
+	for len(p.sheetIDs) > phoneKeep {
+		delete(p.sheets, p.sheetIDs[0])
+		p.sheetIDs = p.sheetIDs[1:]
+	}
+}
+
 // phoneAnswered is message msg once a button answered it: what was said
 // under it, the buttons gone; a sheet stays one (its Markdown kept by
-// phonePost), else text is the message's own.
+// phonePost), else text is the message's own. A sheet desk no longer
+// holds (sent before a restart) has no text a bot can read back: the
+// zero Out, which takes only its buttons off.
 func (u *ui) phoneAnswered(msg int64, text, said string) tgbot.Out {
 	if md, ok := u.phone.sheets[msg]; ok {
 		return tgbot.Out{Chat: u.phone.chat, Markdown: md + "\n\n" + tgFoot("→ "+tgfmt.Escape(said))}
+	}
+	if text == "" {
+		return tgbot.Out{}
 	}
 	return tgbot.Out{Chat: u.phone.chat, Text: text + "\n\n→ " + said}
 }

@@ -323,9 +323,9 @@ func (u *ui) gnInbox() string {
 		n++
 		s := gnLine(c, false)
 		if a := u.asks[c.ID]; a != nil && len(a.r.Questions) == 0 {
-			s += "  wants to run `" + strings.ReplaceAll(firstLine(a.r.Line), "`", "'") + "`\n"
-		} else if c.Note != "" {
-			s += "  _" + tgEsc(tgfmt.Clip(firstLine(c.Note), gnNote)) + "_\n"
+			s += "  wants to run `" + strings.ReplaceAll(firstLine(tgfmt.Redact(a.r.Line)), "`", "'") + "`\n"
+		} else if c.Note != "" { // masked before it is cut: a cut token no longer looks like one
+			s += "  _" + tgfmt.Escape(tgfmt.Clip(firstLine(tgfmt.Redact(c.Note)), gnNote)) + "_\n"
 		}
 		byOrg[c.Org] = append(byOrg[c.Org], s)
 	}

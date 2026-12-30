@@ -99,12 +99,14 @@ named in a toast.
 The file defines a template per message kind: `notice` (your phone's notice of a card), `header`
 (a topic's pinned header), `permission`, `question` and `approval` (an infra command or change).
 A kind it doesn't define, or fails at, goes out in `ficha`; a failure is told once. A request's
-command or diff always shows: one a theme leaves out is added under it as a code block, so a
-button never approves what you can't see. desk's own
+command or diff always shows whole, as `fence` makes it: one a theme leaves out is added under it
+as a code block, so a button never approves what you can't see. A layout too long for one
+Telegram message goes out in `ficha`, and when even that is too long, as its title and command
+alone; a command too long for a message comes without buttons, to answer in desk. desk's own
 themes, in `internal/ui/tgthemes/` of desk's repository, are a good start.
 
-Every value comes masked and escaped for Telegram's Markdown (a link's address as it is), so a
-theme only places them:
+Every value comes masked and escaped for Telegram's Markdown (a link's address as it is, or no
+link at all when the address has something desk would mask), so a theme only places them:
 
 | Value | What it is |
 |---|---|
@@ -124,9 +126,10 @@ one, for numbering) and `trimEmpty` (drops an italic or bold left around nothing
 
 So that a theme can never stall desk, desk weighs it before using it: no template may call
 itself (through `template`, `render` or `msg`), `render` takes a name in quotes, `range` goes
-only over a message's lists (`.Fields`, `.Links`, `.Questions`, `$q.Options`), a theme can't
-plan too much work for one message, and a message's layout, like any text a function makes in
-it, stops at 64 KB.
+only over a message's lists (`.Fields`, `.Links`, `.Questions`, `$q.Options`), each of which a
+theme sees cut to its first 20 items, a theme can't plan too much work for one message, and a
+message's layout, like any text a function makes in it, stops at 64 KB (`printf` can't take a
+width or precision from an argument, `*`).
 
 ```
 {{define "header"}}{{.Card.Emoji}} **{{.Title}}** · `{{.Card.Key}}`{{end}}
