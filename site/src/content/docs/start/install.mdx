@@ -90,7 +90,16 @@ xattr -dr com.apple.quarantine /Applications/desk.app
 
 `desk --version` and the other subcommands are the app's binary: `/Applications/desk.app/Contents/MacOS/desk --version`. Link it onto your `PATH` if you want the short name (`ln -s /Applications/desk.app/Contents/MacOS/desk ~/.local/bin/desk`).
 
-desk tells you when a newer release is out: it asks GitHub at start and every 6 hours, shows **desk <version> available** on the toolbar, blinking for a few seconds when it first shows (a click opens the release, × hides it until the next one) and sends one notification per release. Download the new zip and replace `desk.app` in Applications the same way. Turn the check off in [Settings → General](/orgs/settings/#check-for-updates).
+desk tells you when a newer release is out: it asks GitHub at start and every 6 hours, shows **desk &lt;version&gt; available** on the toolbar, blinking for a few seconds when it first shows (a click opens the release, × hides it until the next one) and sends one notification per release. To update, quit desk, download the new zip and put its `desk.app` in place of the old one (`mv` won't move it over an existing app):
+
+```sh
+unzip desk-*-macos.zip
+rm -rf /Applications/desk.app
+mv desk.app /Applications/
+xattr -dr com.apple.quarantine /Applications/desk.app
+```
+
+Turn the check off in [Settings → General](/orgs/settings/#check-for-updates).
 
 What stays Linux-only: the infra workspace's virtual camera (sharing a terminal as a webcam needs PipeWire and v4l2loopback). Everything else works the same; desk keeps its files in the same places as on Linux, `~/.config/desk` and `~/.local/share/desk`.
 

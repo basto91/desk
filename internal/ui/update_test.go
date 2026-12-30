@@ -290,3 +290,50 @@ func TestUpdateChipBlinks(t *testing.T) {
 		t.Fatal("the blink started again")
 	}
 }
+
+// TestUpdateOffKeepsFound: saved off, the chip goes but Settings' line keeps
+// what the last check found; an automatic answer asked before the switch went
+// off is dropped, notifying nothing.
+func TestUpdateOffKeepsFound(t *testing.T) {
+	h := newHarness(t)
+	notes, _, _ := fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.upd.checking = 1
+	h.u.updateGot(rel20, nil, false)
+	h.u.updateToggled(false)
+	if h.u.updateChipShown() || h.u.updateLine() != "desk 2026.12.08 · 2026.12.20 available" {
+		t.Fatalf("off: chip %v, line %q", h.u.updateChipShown(), h.u.updateLine())
+	}
+	h.u.upd = updState{checking: 1}
+	h.u.updateToggled(false)
+	h.u.updateGot(rel20, nil, false)
+	if h.u.upd.newer || len(*notes) != 1 {
+		t.Fatalf("a late answer counted: %+v, notes %v", h.u.upd, *notes)
+	}
+}
+
+// TestUpdateSwitchSavedLast: a Save refused after the switch was read leaves
+// it unsaved, so the retry still sees it changed.
+func TestUpdateSwitchSavedLast(t *testing.T) {
+	h := newHarness(t)
+	fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.openConfig(cfgFolders)
+	d := h.u.cfg
+	d.langs.on["updates"] = false
+	d.phone.ed("redact").SetText("(") // not a regular expression: savePhone refuses
+	if h.u.saveFolders(d) || !orgs.UpdateCheck() {
+		t.Fatalf("refused Save: ok, or the switch saved anyway (check %v)", orgs.UpdateCheck())
+	}
+}
+
+// TestUpdateSoulOnGeneral: the updates row doesn't push SOUL onto the Search
+// folders page.
+func TestUpdateSoulOnGeneral(t *testing.T) {
+	h := newHarness(t)
+	fakeUpdate(t, "2026.12.08", rel20, nil)
+	h.u.openConfig(cfgFolders)
+	h.u.cfg.set.sub[cfgFolders] = "folders"
+	h.frame()
+	if h.has("Who desk's agent is") || !h.has("Search folders") {
+		t.Fatal("SOUL on the Search folders page")
+	}
+}

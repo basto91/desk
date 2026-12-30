@@ -44,6 +44,7 @@ type updState struct {
 	rel      update.Release
 	newer    bool      // rel is newer than Version
 	checking int       // checks under way
+	off      bool      // the switch saved off: no chip, automatic answers dropped
 	err      string    // Check now's failure; the automatic one stays quiet
 	seen     updSeen   // kept across restarts
 	blinked  string    // the release the chip blinked for, once a run
@@ -51,7 +52,7 @@ type updState struct {
 }
 
 func (s *updState) sig() string {
-	return fmt.Sprint(s.rel.Tag, s.newer, s.checking, s.err, s.seen, s.blinked)
+	return fmt.Sprint(s.rel.Tag, s.newer, s.off, s.checking, s.err, s.seen, s.blinked)
 }
 
 // blinkAt is whether a blink ending at end is lit at now, and when it next
@@ -105,7 +106,7 @@ func (u *ui) updateStart() {
 	if !onMac {
 		return
 	}
-	u.upd.seen = loadSeen()
+	u.upd.seen, u.upd.off = loadSeen(), !orgs.UpdateCheck()
 	u.updateCheck(false)
 	tick := updateTick()
 	go func() {
@@ -138,6 +139,9 @@ func (u *ui) updateCheck(manual bool) {
 func (u *ui) updateGot(rel update.Release, err error, manual bool) {
 	s := &u.upd
 	s.checking--
+	if s.off && !manual { // asked before the switch was saved off
+		return
+	}
 	if err != nil {
 		if manual {
 			s.err = err.Error()
@@ -156,17 +160,19 @@ func (u *ui) updateGot(rel update.Release, err error, manual bool) {
 }
 
 // updateToggled follows Settings' switch once saved: off hides the chip,
-// on asks at once rather than at the next tick.
+// keeping what the last check found for Settings' line; on asks at once
+// rather than at the next tick.
 func (u *ui) updateToggled(on bool) {
-	if !on {
-		u.upd.newer = false
-		return
+	u.upd.off = !on
+	if on {
+		u.updateCheck(false)
 	}
-	u.updateCheck(false)
 }
 
 // updateChipShown is whether the toolbar shows the chip.
-func (u *ui) updateChipShown() bool { return u.upd.newer && u.upd.seen.Dismissed != u.upd.rel.Tag }
+func (u *ui) updateChipShown() bool {
+	return u.upd.newer && !u.upd.off && u.upd.seen.Dismissed != u.upd.rel.Tag
+}
 
 // updateChip is the toolbar's word of a newer desk: a click opens its
 // release, × closes it until the next one.

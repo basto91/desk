@@ -122,11 +122,6 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveUserMCP(d.langs.on["user_mcp"])
 	}
-	if on := d.langs.on["updates"]; err == nil && d.langs.edited() && on != orgs.UpdateCheck() {
-		if err = orgs.SaveUpdateCheck(on); err == nil {
-			u.updateToggled(on)
-		}
-	}
 	if err == nil && d.langs.edited() {
 		err = orgs.SaveIDE(orgs.IDE{Zed: d.langs.on["zed"]})
 		u.zedOn.Store(d.langs.on["zed"])
@@ -143,6 +138,13 @@ func (u *ui) saveFolders(d *cfgDialog) bool {
 	}
 	if err == nil {
 		u.phoneSettled()
+	}
+	// updates is saved last: a Save refused before it keeps the switch unsaved, so its
+	// retry compares with the file, not with a baseline the file no longer has
+	if on := d.langs.on["updates"]; err == nil && d.langs.edited() && on != orgs.UpdateCheck() {
+		if err = orgs.SaveUpdateCheck(on); err == nil {
+			u.updateToggled(on)
+		}
 	}
 	if err != nil {
 		d.err = "Not saved: " + firstLine(err.Error())
@@ -302,10 +304,10 @@ func (u *ui) cfgFolderPage(gtx layout.Context) layout.Dimensions {
 		},
 		u.cfgPreview,
 	}
-	if d.page() == "general" { // who, languages, text size, Claude login, MCP servers, SOUL; the rest is Search folders
-		items = items[:6]
+	if d.page() == "general" { // who, languages, text size, Claude login, updates, MCP servers, SOUL; the rest is Search folders
+		items = items[:7]
 	} else {
-		items = items[6:]
+		items = items[7:]
 	}
 	return d.list.Layout(gtx, len(items), func(gtx layout.Context, i int) layout.Dimensions { return items[i](gtx) })
 }
