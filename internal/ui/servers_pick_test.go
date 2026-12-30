@@ -265,3 +265,23 @@ func TestPickerPinButton(t *testing.T) {
 		t.Fatalf("after Pin: %+v", r)
 	}
 }
+
+// TestPickerPinReveals: a server pinned far down the list moves to the top,
+// and the list scrolls with it.
+func TestPickerPinReveals(t *testing.T) {
+	h := pickerHarness(t, 40)
+	for range 4 {
+		h.send(press(key.NamePageDown, 0))
+	}
+	if h.u.pickList.Position.First == 0 {
+		t.Fatal("the list didn't scroll down")
+	}
+	h.send(press("P", key.ModShortcut))
+	if !h.u.pickRows("Acme", "")[h.u.pickSel].pin {
+		t.Fatal("not pinned")
+	}
+	h.frame()
+	if at := pickAt(h.u.pickRows("Acme", ""), h.u.pickSel); h.u.pickList.Position.First > at {
+		t.Fatalf("the pinned row %d is above the view at %d", at, h.u.pickList.Position.First)
+	}
+}

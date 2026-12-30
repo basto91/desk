@@ -31,6 +31,9 @@ func (u *ui) serversEmpty(gtx layout.Context, org string) layout.Dimensions {
 	if u.pick != "" { // the picker over it shows the same rows, and takes their keys
 		return layout.Dimensions{Size: size}
 	}
+	if u.cfg != nil { // Settings over it: drawn, but its keys and typing are Settings'
+		gtx = gtx.Disabled()
+	}
 	k := u.k
 	layout.N.Layout(gtx, func(gtx layout.Context) layout.Dimensions {
 		return layout.Inset{Top: 48, Left: 16, Right: 16}.Layout(gtx, func(gtx layout.Context) layout.Dimensions {

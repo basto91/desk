@@ -24,10 +24,17 @@ func textOpener(goos string) []string {
 	return []string{"xdg-open"}
 }
 
-// openText opens path in a text editor (a var tests replace).
-var openText = func(path string) {
+// openText opens path in a text editor (a var tests replace): the opener's
+// start fails when it isn't there. The opener is waited for off the UI
+// goroutine, so it doesn't stay a zombie.
+var openText = func(path string) error {
 	c := textOpener(runtime.GOOS)
-	nowin.Command(c[0], append(c[1:], path)...).Start()
+	cmd := nowin.Command(c[0], append(c[1:], path)...)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+	return nil
 }
 
 // openServersFile opens org's servers file, made first when it has none.
@@ -40,5 +47,7 @@ func (u *ui) openServersFile(org string) {
 	if u.pickInline == org {
 		u.pickNoFile = ""
 	}
-	openText(path)
+	if err := openText(path); err != nil {
+		u.showToast("Opening "+path+": "+err.Error(), true)
+	}
 }

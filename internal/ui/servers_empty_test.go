@@ -145,7 +145,7 @@ func TestServersOpenFile(t *testing.T) {
 	h := emptyHarness(t)
 	var opened []string
 	old := openText
-	openText = func(p string) { opened = append(opened, p) }
+	openText = func(p string) error { opened = append(opened, p); return nil }
 	t.Cleanup(func() { openText = old })
 	file := filepath.Join(h.u.root, "Acme", ".desk", "ssh_config")
 	h.clickButton("pickOpen")
@@ -205,7 +205,7 @@ func TestServersOpenFileFails(t *testing.T) {
 	}
 	var opened []string
 	old := openText
-	openText = func(p string) { opened = append(opened, p) }
+	openText = func(p string) error { opened = append(opened, p); return nil }
 	t.Cleanup(func() { openText = old })
 	h.u.openServersFile("Acme")
 	if len(opened) != 0 || !h.u.toastBad || !strings.HasPrefix(h.u.toast, "The servers file: ") {
@@ -219,19 +219,44 @@ func TestOpenText(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("notepad")
 	}
-	bin, mark := t.TempDir(), filepath.Join(t.TempDir(), "opened")
-	script := "#!/bin/sh\nfor a; do last=$a; done\necho \"$last\" > " + mark + "\n"
+	bin, mark := t.TempDir(), filepath.Join(t.TempDir(), "opened here")
+	t.Setenv("DESK_TEST_MARK", mark) // quoted in the script: a temp dir may have spaces
+	script := "#!/bin/sh\nfor a; do last=$a; done\necho \"$last\" > \"$DESK_TEST_MARK\"\n"
 	for _, n := range []string{"open", "xdg-open"} {
 		if err := os.WriteFile(filepath.Join(bin, n), []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	openText("/tmp/x/ssh_config")
+	if err := openText("/tmp/x/ssh_config"); err != nil {
+		t.Fatal(err)
+	}
 	for end := time.Now().Add(testwait.Long); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if b, _ := os.ReadFile(mark); strings.TrimSpace(string(b)) == "/tmp/x/ssh_config" {
 			return
 		}
 	}
 	t.Fatal("not opened")
+}
+
+// TestOpenTextFails: an opener that isn't there is said in a toast.
+func TestOpenTextFails(t *testing.T) {
+	h := emptyHarness(t)
+	t.Setenv("PATH", t.TempDir()) // no opener
+	h.u.openServersFile("Acme")
+	if !h.u.toastBad || !strings.HasPrefix(h.u.toast, "Opening ") {
+		t.Fatalf("toast %q", h.u.toast)
+	}
+}
+
+// TestServersEmptyUnderSettings: Settings over the list in place takes the
+// keys and typing; the list's selection and search stay as they were.
+func TestServersEmptyUnderSettings(t *testing.T) {
+	h := emptyHarness(t, "web-01", "web-02")
+	h.u.openConfig("Acme")
+	h.frame()
+	h.send(press(key.NameDownArrow, 0), key.EditEvent{Text: "w"})
+	if h.u.pickSel != 0 || h.u.pickQ.Text() != "" {
+		t.Fatalf("under Settings: sel %d, search %q", h.u.pickSel, h.u.pickQ.Text())
+	}
 }

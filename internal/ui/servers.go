@@ -446,7 +446,7 @@ func (u *ui) serverList(gtx layout.Context, org string, inline bool) layout.Dime
 			break
 		}
 	}
-	if u.pickFocus {
+	if u.pickFocus && gtx.Enabled() { // under Settings: once it closes
 		gtx.Execute(key.FocusCmd{Tag: &u.pickQ})
 		u.pickFocus = false
 	}
@@ -554,6 +554,7 @@ func (u *ui) pickPin(org string, r pickRow) {
 			u.pickSel = i
 		}
 	}
+	u.pickReveal(u.pickRows(org, u.pickQ.Text())) // it moved: to the top when pinned
 }
 
 // pickPage is how many rows page up and down move the picker's selection.
